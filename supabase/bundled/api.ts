@@ -945,7 +945,7 @@ async function refresh(v: any) {
   if (v.status === "validating" && v.validate_task) {
     const d = (await suno(`/api/v1/voice/validate-info?taskId=${encodeURIComponent(v.validate_task)}`))?.data;
     const st = String(d?.status || "");
-    if (d?.validateInfo && (st.includes("wait_validating") || !st.includes("processing"))) { upd.status = "need_phrase"; upd.phrase = d.validateInfo; upd.error = null; }
+    if (d?.validateInfo && (st.includes("wait_validating") || !st.includes("processing"))) { upd.status = "need_phrase"; upd.phrase = d.validateInfo; }
     if (st.includes("processing_validate_fail") || st === "fail") { await refund(v, d?.errorMessage || "sample_rejected"); return { ...v, status: "failed", error: d?.errorMessage || "sample_rejected" }; }
   }
   if (v.status === "creating" && v.gen_task) {
@@ -953,7 +953,13 @@ async function refresh(v: any) {
     const st = String(d?.status || "");
     if (d?.voiceId && st.includes("success")) { upd.status = "ready"; upd.voice_id = d.voiceId; upd.error = null; }
     else if (st.includes("processing_validate_fail")) { upd.status = "need_phrase"; upd.error = "phrase_mismatch"; } // let them sing the phrase again
-    else if (st === "fail") { await refund(v, d?.errorMessage || "voice_failed"); return { ...v, status: "failed", error: d?.errorMessage || "voice_failed" }; }
+    else if (st === "fail") {
+      // the phrase recording was rejected: get a fresh phrase so the user can sing again (the sample itself was accepted)
+      const j = await suno("/api/v1/voice/regenerate", { taskId: v.validate_task });
+      const t = j?.data?.taskId;
+      if (t) { upd.status = "validating"; upd.validate_task = t; upd.gen_task = null; upd.phrase = null; upd.error = d?.errorMessage || "phrase_mismatch"; }
+      else { await refund(v, d?.errorMessage || "voice_failed"); return { ...v, status: "failed", error: d?.errorMessage || "voice_failed" }; }
+    }
   }
   if (!Object.keys(upd).length) return v;
   upd.updated_at = new Date().toISOString();
