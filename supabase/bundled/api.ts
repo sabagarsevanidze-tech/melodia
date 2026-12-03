@@ -503,6 +503,7 @@ return (async (req) => {
   try { b = await req.json(); } catch { return json({ error: "bad_json" }, 400); }
 
   const extend = b?.mode === "extend";
+  const cover = b?.mode === "cover"; // same track, same melody, new voice (needs myVoice)
   const instrumental = !!b?.instrumental;
   let title = String(b?.title ?? "").trim().slice(0, 80);
   let style = String(b?.style ?? "").trim().slice(0, 1000);
@@ -537,6 +538,24 @@ return (async (req) => {
     });
     if (track.duration && track.duration > 2) payload.continueAt = Math.floor(track.duration) - 1;
     if (lyrics) { payload.prompt = lyrics; payload.lyrics = lyrics; }
+  } else if (cover) {
+    if (!b?.myVoice) return json({ error: "bad_request" }, 400);
+    const sourceId = String(b?.sourceId ?? "");
+    if (!/^[0-9a-f-]{36}$/i.test(sourceId)) return json({ error: "bad_id" }, 400);
+    const { data } = await admin.from("songs").select("*").eq("id", sourceId).eq("user_id", user.id).single();
+    source = data;
+    const track = source?.tracks?.[Number(b?.track) || 0];
+    if (!source || source.status !== "SUCCESS" || !track?.id || source.instrumental) return json({ error: "not_found" }, 404);
+    title = title || source.title || "Untitled";
+    style = style || source.style || "pop";
+    path = "/api/v1/generate/upload-cover";
+    Object.assign(payload, { model, title, style, instrumental: false, audioWeight: 0.8, styleWeight: 0.6 });
+    const fresh = Date.now() - new Date(source.created_at).getTime() < 13 * 24 * 3600 * 1000; // Suno keeps tracks ~15 days
+    if (fresh && source.task_id) { payload.taskId = source.task_id; payload.audioId = track.id; }
+    else if (track.audio) payload.uploadUrl = track.audio;
+    else return json({ error: "not_found" }, 404);
+    const lyr = lyrics || String(source.lyrics || "").trim();
+    if (lyr) { payload.prompt = lyr; payload.lyrics = lyr; }
   } else {
     if (!style && !lyrics) return json({ error: "empty" }, 400);
     Object.assign(payload, {
@@ -586,7 +605,7 @@ return (async (req) => {
   const { data: song, error } = await admin.from("songs").insert({
     user_id: user.id, task_id: taskId,
     title: (payload.title as string) || title, style: (payload.style as string) || style,
-    lyrics, instrumental: extend ? !lyrics : instrumental, status: "PENDING",
+    lyrics: cover ? String(payload.lyrics || "") : lyrics, instrumental: extend ? !lyrics : instrumental, status: "PENDING",
     model, kind: extend ? "extend" : "song", parent_id: source?.id ?? null, cost, voice,
   }).select().single();
   if (error) { console.error(error); return json({ error: "server_error" }, 500); }
@@ -1022,6 +1041,16 @@ return (async (req) => {
     if (!taskId) return json({ error: "provider" }, 502);
     const { data } = await admin.from("voices").update({ status: "validating", validate_task: taskId, phrase: null, error: null, updated_at: new Date().toISOString() }).eq("user_id", user.id).select().single();
     return json({ voice: view(data) });
+  }
+
+  if (b?.action === "diag" && (Deno.env.get("ADMIN_EMAILS") ?? "saba.garsevanidze@gmail.com").toLowerCase().split(",").includes(String(user.email || "").toLowerCase())) {
+    const { data: files } = await admin.storage.from("songs").list(`${user.id}/voice`, { sortBy: { column: "created_at", order: "desc" }, limit: 6 });
+    const urls = [];
+    for (const f of files || []) { const { data: su } = await admin.storage.from("songs").createSignedUrl(`${user.id}/voice/${f.name}`, 3600); urls.push({ name: f.name, size: f.metadata?.size, url: su?.signedUrl }); }
+    const t = b?.task ? String(b.task) : null;
+    const rec = t ? await suno(`/api/v1/voice/record-info?taskId=${encodeURIComponent(t)}`) : null;
+    const val = t ? await suno(`/api/v1/voice/validate-info?taskId=${encodeURIComponent(t)}`) : null;
+    return json({ urls, rec, val });
   }
 
   if (b?.action === "retrylast" && (Deno.env.get("ADMIN_EMAILS") ?? "saba.garsevanidze@gmail.com").toLowerCase().split(",").includes(String(user.email || "").toLowerCase())) {
