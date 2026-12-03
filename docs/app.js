@@ -14,18 +14,19 @@ const T = {
     verify: "Log in", or: "or", google: "Continue with Google", changeEmail: "Use another email",
     codeSent: "Check your email: open the login link we sent to", codeOr: "on this device. If the email shows a 6-digit code instead, enter it here:", newChat: "+ New song", chats: "Chats", library: "My songs",
     logout: "Log out", buy: "Buy credits", credits: "credits",
-    emptyTitle: "What should your song be about?",
+    emptyTitle: "Who is your song for?",
+    pickOccasion: "Pick an occasion, or just tell me the story below.",
     emptyText: "Tell me who it's for and what happened: names, memories, little details. The more you share, the more personal the song. I'll write the lyrics right away.",
     s1: "Birthday song for my sister Ana, she loves dancing and chocolate", s2: "A love song for my wife, we met 10 years ago in Tbilisi", s3: "Funny song about my cat Lucy who steals socks", s4: "A thank-you song for my mom",
     placeholder: "Tell me your story…", hintFree: (n) => `Writing lyrics is free (${n} messages/day). Each song costs 1 credit.`,
-    makeSong: "🎵 Make this song", copy: "Copy", copied: "Copied",
+    makeSong: "Make this song", copy: "Copy", copied: "Copied",
     genTitle: "Generate song", title: "Title", style: "Style (genre, mood, instruments)", lyrics: "Lyrics",
     instrumental: "Instrumental (no vocals)", voice: "Voice", any: "Any", male: "Male", female: "Female",
     cost: (c) => `Costs 1 credit · you have ${c}`, generate: "Generate", cancel: "Cancel",
     pending: "Composing…", ready: "Ready", failed: "Failed — credit refunded", download: "Download",
     gen2: "Usually 1–3 minutes. Feel free to keep chatting meanwhile.",
-    writing: "Writing your lyrics…", readyToast: "🎉 Your song is ready!", readyNote: "🎧 You got 2 versions, listen and pick your favourite. Love it? Share it 🔗",
-    genMsgs: ["✍️ Setting your words to music…", "🎹 Finding the melody…", "🥁 Adding the beat…", "🎤 The singer is warming up…", "🎚️ Mixing the sound…", "✨ Final touches…"],
+    writing: "Writing your lyrics…", readyToast: "Your song is ready!", readyNote: "You got 2 versions. Listen and pick your favourite, then share it.",
+    genMsgs: ["Setting your words to music…", "Finding the melody…", "Adding the beat…", "The singer is warming up…", "Mixing the sound…", "Final touches…"],
     genHint: "We'll compose 2 versions of your song. You can change anything below first.",
     noCredits: "You're out of credits", buyTitle: "Get song credits", buyText: "1 credit = 1 generation (you get 2 versions of the song).",
     secure: "Secure checkout by Paddle. Prices in USD.", bought: "Payment received! Credits will appear in a few seconds.",
@@ -52,18 +53,19 @@ const T = {
     verify: "შესვლა", or: "ან", google: "Google-ით შესვლა", changeEmail: "სხვა ელფოსტა",
     codeSent: "შეამოწმე ელფოსტა: გახსენი შესვლის ბმული, რომელიც გავაგზავნეთ მისამართზე", codeOr: "ამავე მოწყობილობაზე. თუ წერილში 6-ნიშნა კოდია, ჩაწერე აქ:", newChat: "+ ახალი სიმღერა", chats: "ჩატები", library: "ჩემი სიმღერები",
     logout: "გასვლა", buy: "კრედიტის ყიდვა", credits: "კრედიტი",
-    emptyTitle: "რაზე იყოს შენი სიმღერა?",
+    emptyTitle: "ვისთვის ვწერთ სიმღერას?",
+    pickOccasion: "აირჩიე შემთხვევა ან უბრალოდ მომიყევი ამბავი ქვემოთ.",
     emptyText: "მომიყევი, ვისთვისაა და რა მოხდა: სახელები, მოგონებები, პატარა დეტალები. რაც მეტს მომიყვები, მით უფრო პირადული გამოვა სიმღერა. ტექსტს მაშინვე დავწერ.",
     s1: "დაბადების დღის სიმღერა ჩემს დას, ანას — უყვარს ცეკვა და შოკოლადი", s2: "სასიყვარულო სიმღერა ჩემს ცოლს, 10 წლის წინ თბილისში გავიცანით", s3: "მხიარული სიმღერა ჩემს კატა ლუსიზე, რომელიც წინდებს იპარავს", s4: "მადლობის სიმღერა დედაჩემს",
     placeholder: "მომიყევი შენი ამბავი…", hintFree: (n) => `ტექსტის წერა უფასოა (დღეში ${n} შეტყობინება). ყოველი სიმღერა = 1 კრედიტი.`,
-    makeSong: "🎵 სიმღერად აქციე", copy: "კოპირება", copied: "დაკოპირდა",
+    makeSong: "სიმღერად აქციე", copy: "კოპირება", copied: "დაკოპირდა",
     genTitle: "სიმღერის გენერაცია", title: "სათაური", style: "სტილი (ჟანრი, განწყობა, ინსტრუმენტები)", lyrics: "ტექსტი",
     instrumental: "ინსტრუმენტალი (ვოკალის გარეშე)", voice: "ხმა", any: "ნებისმიერი", male: "მამაკაცი", female: "ქალი",
     cost: (c) => `ღირს 1 კრედიტი · გაქვს ${c}`, generate: "გენერაცია", cancel: "გაუქმება",
     pending: "იქმნება…", ready: "მზადაა", failed: "ვერ შეიქმნა — კრედიტი დაგიბრუნდა", download: "ჩამოტვირთვა",
     gen2: "ჩვეულებრივ 1–3 წუთი სჭირდება. მანამდე შეგიძლია ჩატი გააგრძელო.",
-    writing: "ტექსტს ვწერ…", readyToast: "🎉 შენი სიმღერა მზადაა!", readyNote: "🎧 2 ვერსია გაქვს, მოუსმინე და აირჩიე საყვარელი. მოგეწონა? გაუზიარე 🔗",
-    genMsgs: ["✍️ სიტყვებს ნოტებზე ვაწყობ…", "🎹 მელოდიას ვარჩევ…", "🥁 რიტმს ვამატებ…", "🎤 მომღერალი ემზადება…", "🎚️ ხმას ვამიქსებ…", "✨ ბოლო შტრიხები…"],
+    writing: "ტექსტს ვწერ…", readyToast: "შენი სიმღერა მზადაა!", readyNote: "2 ვერსია გაქვს. მოუსმინე, აირჩიე საყვარელი და გაუზიარე.",
+    genMsgs: ["სიტყვებს ნოტებზე ვაწყობ…", "მელოდიას ვარჩევ…", "რიტმს ვამატებ…", "მომღერალი ემზადება…", "ხმას ვამიქსებ…", "ბოლო შტრიხები…"],
     genHint: "შენი სიმღერის 2 ვერსიას შევქმნით. თუ გინდა, ქვემოთ ჯერ რამე შეცვალე.",
     noCredits: "კრედიტი აღარ გაქვს", buyTitle: "იყიდე კრედიტები", buyText: "1 კრედიტი = 1 გენერაცია (მიიღებ სიმღერის 2 ვერსიას).",
     secure: "უსაფრთხო გადახდა Paddle-ით. ფასები დოლარშია.", bought: "გადახდა მიღებულია! კრედიტები რამდენიმე წამში გამოჩნდება.",
@@ -113,6 +115,47 @@ const QUICK = [
   ["💗", "More emotional", "უფრო ემოციური", "Make the lyrics more emotional and heartfelt.", "ტექსტი უფრო ემოციური და გულწრფელი გახადე."],
   ["😄", "Funnier", "უფრო სასაცილო", "Make it funnier and more playful.", "უფრო სასაცილო და მხიარული გახადე."],
   ["🎤", "Catchier chorus", "უკეთესი მისაღერი", "Rewrite the chorus so it is catchier and easier to sing along.", "მისაღერი გადაწერე ისე, რომ უფრო დასამახსოვრებელი და ადვილად სამღერი იყოს."],
+];
+
+// ───────────────────────── Icons (inline, stroke) ─────────────────────────
+const ICONS = {
+  send: '<path d="M12 19V5M5.5 11.5 12 5l6.5 6.5"/>',
+  play: '<path class="f" d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/>',
+  pause: '<rect class="f" x="6" y="5" width="4.2" height="14" rx="1.2"/><rect class="f" x="13.8" y="5" width="4.2" height="14" rx="1.2"/>',
+  download: '<path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  share: '<path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/><circle cx="18" cy="5" r="2.6"/><circle cx="6" cy="12" r="2.6"/><circle cx="18" cy="19" r="2.6"/>',
+  redo: '<path d="M20 12a8 8 0 1 1-2.34-5.66L20 8.7"/><path d="M20 3.5v5.2h-5.2"/>',
+  piano: '<rect x="3.5" y="5" width="17" height="14" rx="2"/><path d="M8.5 5v8.5M12 5v14M15.5 5v8.5"/>',
+  menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
+  close: '<path d="M6 6l12 12M18 6 6 18"/>',
+  chat: '<path d="M20 12a8 8 0 0 1-11.8 7L4 20l1-4.1A8 8 0 1 1 20 12z"/>',
+  music: '<path d="M9 18V6l11-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/>',
+  memory: '<path d="M12 3a6 6 0 0 0-6 6c0 2.3 1.2 3.7 2.4 4.8.8.7 1.1 1.5 1.1 2.4V18h5v-1.8c0-.9.4-1.7 1.1-2.4C16.8 12.7 18 11.3 18 9a6 6 0 0 0-6-6z"/><path d="M10 21h4"/>',
+  install: '<path d="M12 3v11M7.5 9.5 12 14l4.5-4.5"/><rect x="4" y="16" width="16" height="5" rx="1.5"/>',
+  star: '<path d="M12 3.5l2.6 5.3 5.9.9-4.25 4.1 1 5.8L12 16.9l-5.25 2.7 1-5.8L3.5 9.7l5.9-.9z"/>',
+  globe: '<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.4 2.4 3.5 5.4 3.5 8.5s-1.1 6.1-3.5 8.5c-2.4-2.4-3.5-5.4-3.5-8.5s1.1-6.1 3.5-8.5z"/>',
+  logout: '<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 16l4-4-4-4M14 12H4"/>',
+  mail: '<rect x="3.5" y="5.5" width="17" height="13" rx="2"/><path d="M4 7l8 6 8-6"/>',
+  copy: '<rect x="8.5" y="8.5" width="11" height="11" rx="2"/><path d="M15.5 8.5V6a1.5 1.5 0 0 0-1.5-1.5H6A1.5 1.5 0 0 0 4.5 6v8A1.5 1.5 0 0 0 6 15.5h2.5"/>',
+  cake: '<path d="M4 20h16M5 20v-6a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v6M5 16c1.5 1 2.5 1 3.5 0s2.5-1 3.5 0 2.5 1 3.5 0 2.5-1 3.5 0M12 12V8.5"/><path d="M12 4.5c.9.9.9 2.1 0 3-.9-.9-.9-2.1 0-3z"/>',
+  heart: '<path d="M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.6 4.3 4.3 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z"/>',
+  rings: '<circle cx="9" cy="14" r="5"/><circle cx="15" cy="14" r="5"/><path d="M10.5 4.5h3L12 7z"/>',
+  gift: '<rect x="3.5" y="8.5" width="17" height="4" rx="1"/><path d="M5 12.5V20h14v-7.5M12 8.5V20M12 8.5C10 8.5 7.5 7.8 7.5 6a1.8 1.8 0 0 1 3-1.3c.8.7 1.5 2.3 1.5 3.8zM12 8.5c2 0 4.5-.7 4.5-2.5a1.8 1.8 0 0 0-3-1.3c-.8.7-1.5 2.3-1.5 3.8z"/>',
+  smile: '<circle cx="12" cy="12" r="8.5"/><path d="M8.5 14c.9 1.3 2.1 2 3.5 2s2.6-.7 3.5-2M9 9.5h.01M15 9.5h.01"/>',
+  thanks: '<path d="M12 21c-4.5-3-8-6.2-8-10.5A4.5 4.5 0 0 1 12 8a4.5 4.5 0 0 1 8 2.5C20 14.8 16.5 18 12 21z"/><path d="M12 8V4M9.5 5.5 12 3l2.5 2.5"/>',
+};
+const ic = (n, cls = "") => `<svg class="i ${cls}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n].replace(/class="f"/g, 'fill="currentColor" stroke="none"')}</svg>`;
+const GOOGLE_G = '<svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34.1 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34.1 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>';
+
+// Start-screen occasions: [icon, EN label, KA label, EN starter, KA starter]
+const OCCASIONS = [
+  ["cake", "Birthday", "დაბადების დღე", "I want a song for someone's birthday.", "მინდა სიმღერა დაბადების დღისთვის."],
+  ["heart", "Love", "სიყვარული", "I want a love song for someone special.", "მინდა სასიყვარულო სიმღერა საყვარელი ადამიანისთვის."],
+  ["rings", "Wedding", "ქორწილი", "I want a song for a wedding.", "მინდა სიმღერა ქორწილისთვის."],
+  ["thanks", "Thank you", "მადლობა", "I want a thank-you song for someone dear to me.", "მინდა მადლობის სიმღერა ძვირფასი ადამიანისთვის."],
+  ["smile", "Just for fun", "გასართობად", "I want a funny song.", "მინდა მხიარული, სასაცილო სიმღერა."],
+  ["gift", "A gift", "საჩუქარი", "I want to make a song as a gift.", "მინდა სიმღერა საჩუქრად."],
 ];
 
 // ───────────────────────── State ─────────────────────────
@@ -237,13 +280,13 @@ function renderAuth(step = "email") {
       <h1>${esc(C.APP_NAME || "Melodia")}</h1>
       <p class="lead">${t("tagline")}</p>
       ${step === "email" ? `
+        ${C.GOOGLE_LOGIN ? `<button class="btn light block" data-act="google">${GOOGLE_G} ${t("google")}</button><div class="divider">${t("or")}</div>` : ""}
         <form id="f-email">
           <input type="email" id="email" required autocomplete="email" placeholder="${t("email")}" />
-          <button class="btn primary block" type="submit">${t("sendCode")}</button>
+          <button class="btn ${C.GOOGLE_LOGIN ? "ghost" : "primary"} block" type="submit">${ic("mail")} ${t("sendCode")}</button>
         </form>
-        ${C.GOOGLE_LOGIN ? `<div class="divider">${t("or")}</div><button class="btn ghost block" data-act="google">G&nbsp; ${t("google")}</button>` : ""}
       ` : `
-        <p class="small muted">📧 ${t("codeSent")} <b>${esc(S.pendingEmail)}</b> ${t("codeOr")}</p>
+        <p class="small muted">${t("codeSent")} <b>${esc(S.pendingEmail)}</b> ${t("codeOr")}</p>
         <form id="f-code">
           <input type="text" id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="10" required placeholder="${t("code")}" />
           <button class="btn primary block" type="submit">${t("verify")}</button>
@@ -281,27 +324,25 @@ function renderApp() {
           <div class="brand"><img src="icons/logo-small.svg" alt="" />${esc(C.APP_NAME || "Melodia")}</div>
           <button class="btn primary block" data-act="new">${t("newChat")}</button>
           <div class="nav">
-            <button class="btn small ghost ${S.view === "chat" ? "active" : ""}" data-act="view-chat">💬 ${t("chats")}</button>
-            <button class="btn small ghost ${S.view === "library" ? "active" : ""}" data-act="view-library">🎵 ${t("library")}</button>
+            <button class="${S.view === "chat" ? "active" : ""}" data-act="view-chat">${ic("chat")} ${t("chats")}</button>
+            <button class="${S.view === "library" ? "active" : ""}" data-act="view-library">${ic("music")} ${t("library")}</button>
           </div>
         </div>
         <div class="chat-list" id="chat-list"></div>
         <div class="bottom">
-          ${C.PAYMENTS_ENABLED ? `<button class="btn small primary" data-act="buy">⭐ ${t("buy")}</button>` : ""}
-          ${S.deferredInstall ? `<button class="btn small ghost" data-act="install">⬇ ${t("install")}</button>` : ""}
-          <button class="btn small ghost" data-act="memory">🧠 ${t("memBtn")}</button>
-          <div class="row">
-            <button class="btn small ghost" data-act="lang">${t("lang")}</button>
-            ${C.SUPPORT_EMAIL ? `<a class="btn small ghost" href="mailto:${esc(C.SUPPORT_EMAIL)}">${t("support")}</a>` : ""}
-          </div>
-          <div class="user-line"><span>${esc(S.session?.user?.email || "")}</span><a href="#" data-act="logout">${t("logout")}</a></div>
+          ${C.PAYMENTS_ENABLED ? `<button class="btn small primary" data-act="buy">${ic("star")} ${t("buy")}</button>` : ""}
+          ${S.deferredInstall ? `<button class="side-link" data-act="install">${ic("install")} ${t("install")}</button>` : ""}
+          <button class="side-link" data-act="memory">${ic("memory")} ${t("memBtn")}</button>
+          <button class="side-link" data-act="lang">${ic("globe")} ${t("lang")}</button>
+          ${C.SUPPORT_EMAIL ? `<a class="side-link" href="mailto:${esc(C.SUPPORT_EMAIL)}">${ic("mail")} ${t("support")}</a>` : ""}
+          <div class="user-line"><span>${esc(S.session?.user?.email || "")}</span><button class="icon-btn sm" data-act="logout" title="${t("logout")}" aria-label="${t("logout")}">${ic("logout")}</button></div>
         </div>
       </aside>
       <div class="backdrop" data-act="close-drawer"></div>
       <main class="main">
         ${DEMO ? `<div class="demo-banner">${t("demo")}</div>` : ""}
         <div class="header">
-          <button class="icon-btn menu-btn" data-act="drawer" aria-label="Menu">☰</button>
+          <button class="icon-btn menu-btn" data-act="drawer" aria-label="Menu">${ic("menu")}</button>
           <div class="title" id="h-title"></div>
           <button class="credits" data-act="buy" id="credits"></button>
         </div>
@@ -311,7 +352,7 @@ function renderApp() {
           <div class="prefs" id="prefs"></div>
           <div class="box">
             <textarea id="input" rows="1" placeholder="${t("placeholder")}"></textarea>
-            <button class="send" id="send" aria-label="Send">➤</button>
+            <button class="send" id="send" aria-label="Send">${ic("send")}</button>
           </div>
           <div class="hint">${t("hintFree", C.FREE_DAILY_MESSAGES || 30)}</div>
         </div>
@@ -330,7 +371,7 @@ function renderApp() {
 
 function renderCredits() {
   const el = $("#credits"); if (!el) return;
-  el.innerHTML = `🎵 <b>${S.credits}</b> <span class="lbl">${t("credits")}</span>`;
+  el.innerHTML = `<img src="icons/logo-small.svg" alt="" /><b>${S.credits}</b> <span class="lbl">${t("credits")}</span>`;
 }
 
 function renderChatList() {
@@ -338,7 +379,7 @@ function renderChatList() {
   el.innerHTML = S.chats.map((c) => `
     <div class="chat-item ${c.id === S.cur && S.view === "chat" ? "active" : ""}" data-act="open" data-id="${c.id}">
       <span>${esc(c.title || "…")}</span>
-      <button class="del" data-act="del" data-id="${c.id}" aria-label="Delete">✕</button>
+      <button class="del" data-act="del" data-id="${c.id}" aria-label="Delete">${ic("close")}</button>
     </div>`).join("");
 }
 
@@ -366,8 +407,8 @@ function renderMain() {
     sc.innerHTML = `<div class="empty fade-in">
       <img src="icons/logo-medium.svg" alt="" />
       <h2>${t("emptyTitle")}</h2>
-      <p class="muted">${t("emptyText")}</p>
-      <div class="chips">${["s1", "s2", "s3", "s4"].map((k) => `<button class="chip" data-act="suggest">${esc(t(k))}</button>`).join("")}</div>
+      <p>${t("pickOccasion")}</p>
+      <div class="occasions">${OCCASIONS.map(([icon, en, ka], i) => `<button class="occ" data-act="occasion" data-i="${i}">${ic(icon)}<span>${esc(L(en, ka))}</span></button>`).join("")}</div>
     </div>`;
     return;
   }
@@ -381,8 +422,8 @@ function renderMsg(m, i, chat) {
   const songs = (m.songs || []).map((id) => renderSongCard(id)).join("");
   const isLast = chat && i === chat.messages.length - 1;
   const quick = isLast && !m.typing && !S.streaming && songsInMessage(m.content).length
-    ? `<div class="quick">${QUICK.map(([e, en, ka], q) => `<button class="chip small" data-act="quick" data-q="${q}">${e} ${esc(L(en, ka))}</button>`).join("")}</div>` : "";
-  const body = m.typing && !m.content ? `<p class="muted writing">✍️ ${t("writing")}</p>` : renderMarkdown(m.content, i, m.typing);
+    ? `<div class="quick">${QUICK.map(([e, en, ka], q) => `<button class="chip small" data-act="quick" data-q="${q}">${esc(L(en, ka))}</button>`).join("")}</div>` : "";
+  const body = m.typing && !m.content ? `<p class="writing"><span class="dots"><i></i><i></i><i></i></span>${t("writing")}</p>` : renderMarkdown(m.content, i, m.typing);
   return `<div class="msg assistant ${m.typing && m.content ? "typing" : ""}" data-i="${i}">${body}${songs}${quick}</div>`;
 }
 
@@ -406,11 +447,11 @@ function renderMarkdown(text, msgIndex, typing) {
     const closed = m[2] === "```";
     const s = parseSong(m[1]);
     out.push(`<div class="song-block">
-      <div class="head"><div class="t">${esc(s.title || "…")}</div><div class="s">${esc(s.style)}</div></div>
+      <div class="head"><div class="t">${esc(s.title || "…")}</div>${s.style ? `<div class="tags">${s.style.split(",").map((x) => x.trim()).filter(Boolean).slice(0, 8).map((x) => `<span class="tag">${esc(x)}</span>`).join("")}</div>` : ""}</div>
       <pre>${esc(s.lyrics)}</pre>
       ${closed && !typing ? `<div class="actions">
-        <button class="btn small primary" data-act="make" data-i="${msgIndex}" data-k="${k}">${t("makeSong")}</button>
-        <button class="btn small ghost" data-act="copy" data-i="${msgIndex}" data-k="${k}">${t("copy")}</button>
+        <button class="btn small primary" data-act="make" data-i="${msgIndex}" data-k="${k}">${ic("music")} ${t("makeSong")}</button>
+        <button class="btn small ghost" data-act="copy" data-i="${msgIndex}" data-k="${k}">${ic("copy")} ${t("copy")}</button>
       </div>` : ""}
     </div>`);
     k++; last = re.lastIndex; if (!closed) break;
@@ -443,9 +484,9 @@ function renderSongCard(id) {
   const isPlaying = (n) => S.player.songId === id && S.player.n === n && !audio.paused;
   return `<div class="song-card fade-in" data-card="${id}">
     <div class="meta">
-      ${cover ? `<img class="cover" src="${esc(cover)}" alt="" loading="lazy" />` : `<div class="cover ph ${done ? "" : "spin"}">🎵</div>`}
+      ${cover ? `<img class="cover" src="${esc(cover)}" alt="" loading="lazy" />` : `<div class="cover ph ${done ? "" : "spin"}"><img src="icons/logo-medium.svg" alt="" /></div>`}
       <div class="info">
-        <div class="t">${s.kind === "extend" ? "➕ " : ""}${esc(s.title || "")}</div>
+        <div class="t">${esc(s.title || "")}</div>
         <div class="s">${esc(s.style || "")}</div>
       </div>
       ${statusLabel(s.status)}
@@ -453,17 +494,17 @@ function renderSongCard(id) {
     ${!isFinal(s.status) && !tracks.length ? `<div class="progress"><div></div></div><div class="gen-msg" data-gen="${esc(s.created_at || "")}">${esc(genMsg(s.created_at))}</div><div class="small muted">${t("gen2")}</div>` : ""}
     ${tracks.length ? `<div class="tracks">${tracks.map(({ tr, n }) => `
       <div class="track">
-        <button class="play ${isPlaying(n) ? "on" : ""}" data-act="play" data-song="${id}" data-n="${n}" aria-label="${t("play")}">${isPlaying(n) ? "❚❚" : "▶"}</button>
+        <button class="play ${isPlaying(n) ? "on" : ""}" data-act="play" data-song="${id}" data-n="${n}" aria-label="${t("play")}">${ic(isPlaying(n) ? "pause" : "play")}</button>
         <div class="tinfo"><b>v${n + 1}</b> <span class="muted">${tr.duration ? fmtDur(tr.duration) : ""}</span></div>
-        ${done ? `<button class="icon-btn sm" data-act="extend" data-song="${id}" data-n="${n}" title="${t("extend")}" aria-label="${t("extend")}">➕</button>` : ""}
-        ${tr.path || tr.audio ? `<button class="icon-btn sm" data-act="dl" data-song="${id}" data-n="${n}" title="${t("download")}" aria-label="${t("download")}">⬇</button>` : ""}
+        ${done ? `<button class="icon-btn sm" data-act="extend" data-song="${id}" data-n="${n}" title="${t("extend")}" aria-label="${t("extend")}">${ic("plus")}</button>` : ""}
+        ${tr.path || tr.audio ? `<button class="icon-btn sm" data-act="dl" data-song="${id}" data-n="${n}" title="${t("download")}" aria-label="${t("download")}">${ic("download")}</button>` : ""}
       </div>`).join("")}</div>` : ""}
     ${done && S.view !== "library" ? `<div class="small ready-note">${t("readyNote")}</div>` : ""}
     ${done && DEMO ? `<div class="small muted">ℹ️ ${t("demoSong")}</div>` : ""}
     ${done ? `<div class="card-actions">
-      <button class="btn small ghost" data-act="regen" data-song="${id}">🔁 ${t("regen")}</button>
-      ${s.instrumental ? "" : `<button class="btn small ghost" data-act="instr" data-song="${id}">🎹 ${t("instr")}</button>`}
-      <button class="btn small ghost" data-act="share" data-song="${id}">🔗 ${t("share")}</button>
+      <button class="btn small ghost" data-act="regen" data-song="${id}">${ic("redo")} ${t("regen")}</button>
+      ${s.instrumental ? "" : `<button class="btn small ghost" data-act="instr" data-song="${id}">${ic("piano")} ${t("instr")}</button>`}
+      <button class="btn small ghost" data-act="share" data-song="${id}">${ic("share")} ${t("share")}</button>
     </div>` : ""}
   </div>`;
 }
@@ -499,22 +540,22 @@ function renderPlayer() {
   if (!s) { slot.innerHTML = ""; return; }
   const tr = s.tracks?.[S.player.n] || {};
   slot.innerHTML = `<div class="player slide-up">
-    ${tr.image ? `<img class="cover" src="${esc(tr.image)}" alt="" />` : `<div class="cover ph">🎵</div>`}
+    ${tr.image ? `<img class="cover" src="${esc(tr.image)}" alt="" />` : `<div class="cover ph"><img src="icons/logo-medium.svg" alt="" /></div>`}
     <div class="pinfo">
       <div class="t">${esc(tr.title || s.title || "")} <span class="muted">· v${S.player.n + 1}</span></div>
       <div class="seek"><span id="p-cur">0:00</span><input type="range" id="p-seek" min="0" max="1000" value="0" /><span id="p-dur">${fmtDur(tr.duration)}</span></div>
     </div>
-    <button class="play big" id="p-toggle" aria-label="${t("play")}">${audio.paused ? "▶" : "❚❚"}</button>
-    <button class="icon-btn sm" data-act="player-close" aria-label="Close">✕</button>
+    <button class="play big" id="p-toggle" aria-label="${t("play")}">${ic(audio.paused ? "play" : "pause")}</button>
+    <button class="icon-btn sm" data-act="player-close" aria-label="Close">${ic("close")}</button>
   </div>`;
   $("#p-toggle").onclick = () => (audio.paused ? audio.play() : audio.pause());
   $("#p-seek").oninput = (e) => { if (audio.duration) audio.currentTime = (e.target.value / 1000) * audio.duration; };
 }
 function syncPlayState() {
-  const btn = $("#p-toggle"); if (btn) btn.textContent = audio.paused ? "▶" : "❚❚";
+  const btn = $("#p-toggle"); if (btn) btn.innerHTML = ic(audio.paused ? "play" : "pause");
   document.querySelectorAll('.play[data-act="play"]').forEach((b) => {
     const on = b.dataset.song === S.player.songId && +b.dataset.n === S.player.n && !audio.paused;
-    b.classList.toggle("on", on); b.textContent = on ? "❚❚" : "▶";
+    b.classList.toggle("on", on); b.innerHTML = ic(on ? "pause" : "play");
   });
 }
 audio.addEventListener("play", syncPlayState);
@@ -598,7 +639,7 @@ async function forgetMemory() {
 async function openMemory() {
   const notes = await getMemory().catch(() => "");
   showModal(`
-    <h3>🧠 ${t("memTitle")}</h3>
+    <h3>${t("memTitle")}</h3>
     <p class="small muted">${t("memText")}</p>
     ${notes ? `<pre class="mem">${esc(notes)}</pre>` : `<p class="muted">${t("memEmpty")}</p>`}
     <div class="foot">
@@ -622,7 +663,7 @@ function needCredit() {
 function openGenerate(song, attachTo) {
   if (needCredit()) return;
   showModal(`
-    <h3>🎵 ${t("genTitle")}</h3>
+    <h3>${t("genTitle")}</h3>
     <p class="small muted">${t("genHint")}<br>${t("cost", S.credits)}</p>
     <label class="field">${t("title")}</label><input type="text" id="g-title" maxlength="80" value="${esc(song.title)}" />
     <label class="field">${t("style")}</label><input type="text" id="g-style" maxlength="1000" value="${esc(song.style)}" />
@@ -634,7 +675,7 @@ function openGenerate(song, attachTo) {
       <label>${t("length")}: <select id="g-len" style="width:auto;padding:6px 10px">
         ${[60, 120, 180, 240, 360].map((v) => `<option value="${v}" ${v === 180 ? "selected" : ""}>${t("len" + v)}</option>`).join("")}</select></label>
     </div>
-    <div class="foot"><button class="btn ghost" data-act="close">${t("cancel")}</button><button class="btn primary" id="g-go">🎵 ${t("generate")}</button></div>`);
+    <div class="foot"><button class="btn ghost" data-act="close">${t("cancel")}</button><button class="btn primary" id="g-go">${ic("music")} ${t("generate")}</button></div>`);
   $("#g-inst").onchange = (e) => $("#g-lyrics-wrap").classList.toggle("hidden", e.target.checked);
   $("#g-go").onclick = () => submitGeneration({
     title: $("#g-title").value, style: $("#g-style").value, lyrics: $("#g-lyrics").value,
@@ -646,12 +687,12 @@ function openExtend(songId, n) {
   if (needCredit()) return;
   const s = S.songs[songId];
   showModal(`
-    <h3>➕ ${t("extTitle")}</h3>
+    <h3>${t("extTitle")}</h3>
     <p class="small muted">${t("extText")}</p>
     <p class="small muted">${t("cost", S.credits)}</p>
     <label class="field">${t("style")}</label><input type="text" id="x-style" maxlength="1000" value="${esc(s.style || "")}" />
     <label class="field">${t("extLyrics")}</label><textarea id="x-lyrics" rows="7" maxlength="5000" placeholder="[Verse 3]&#10;…&#10;&#10;[Chorus]&#10;…"></textarea>
-    <div class="foot"><button class="btn ghost" data-act="close">${t("cancel")}</button><button class="btn primary" id="x-go">➕ ${t("extend")}</button></div>`);
+    <div class="foot"><button class="btn ghost" data-act="close">${t("cancel")}</button><button class="btn primary" id="x-go">${ic("plus")} ${t("extend")}</button></div>`);
   $("#x-go").onclick = () => submitGeneration({
     mode: "extend", sourceId: songId, track: n,
     title: `${s.title} (${t("extended")})`.slice(0, 80), style: $("#x-style").value, lyrics: $("#x-lyrics").value,
@@ -714,7 +755,7 @@ function initPaddle() {
 }
 function openBuy() {
   if (!C.PAYMENTS_ENABLED) {
-    return showModal(`<h3>🎵 ${S.credits} ${t("credits")}</h3>
+    return showModal(`<h3>${S.credits} ${t("credits")}</h3>
       <p class="muted">${t("soon")}</p>
       <div class="foot"><button class="btn primary" data-act="close">OK</button></div>`);
   }
@@ -724,7 +765,7 @@ function openBuy() {
     <div class="packs">${(C.PACKS || []).map((p, i) => `
       <button class="pack ${p.best ? "best" : ""}" data-act="pack" data-i="${i}">
         <div class="n">${p.credits}</div>
-        <div class="d">${t("credits")}${p.best ? `<span class="badge">★</span>` : ""}<div class="small muted">${(parseFloat(String(p.price).replace(/[^0-9.]/g, "")) / p.credits).toFixed(2)} $ / 🎵</div></div>
+        <div class="d">${t("credits")}${p.best ? `<span class="badge">★</span>` : ""}<div class="small muted">${(parseFloat(String(p.price).replace(/[^0-9.]/g, "")) / p.credits).toFixed(2)} $ / ${L("song", "სიმღერა")}</div></div>
         <div class="p">${esc(p.price)}</div>
       </button>`).join("")}</div>
     <p class="small muted" style="margin-top:14px">🔒 ${t("secure")}</p>
@@ -766,6 +807,7 @@ document.addEventListener("click", async (e) => {
     case "drawer": app.classList.add("drawer"); break;
     case "close-drawer": app.classList.remove("drawer"); break;
     case "suggest": send(el.textContent); break;
+    case "occasion": { const o = OCCASIONS[+el.dataset.i]; send(L(o[3], o[4])); break; }
     case "quick": { const q = QUICK[+el.dataset.q]; send(L(q[3], q[4])); break; }
     case "make": {
       const msg = currentChat()?.messages[+el.dataset.i]; const s = msg && songsInMessage(msg.content)[+el.dataset.k];

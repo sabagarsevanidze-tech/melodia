@@ -8,24 +8,27 @@
   <meta property="og:title" content="A song for you 🎵" />
   <meta property="og:description" content="Someone made a song and wants you to hear it. Made with Melodia." />
   <meta property="og:image" content="icons/icon-512.png" />
-  <meta name="theme-color" content="#0e0b16" />
+  <meta name="theme-color" content="#120B1F" />
   <link rel="icon" type="image/svg+xml" href="icons/favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Georgian:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="style.css" />
   <style>
-    body { min-height: 100dvh; background: radial-gradient(120% 80% at 50% 0%, #2a1550 0%, var(--bg) 60%); }
+    body { min-height: 100dvh; background: var(--bg); }
     .gift { max-width: 520px; margin: 0 auto; padding: calc(28px + var(--safe-t)) 18px calc(28px + var(--safe-b)); text-align: center; }
     .hero { width: min(300px, 78vw); aspect-ratio: 1; border-radius: 26px; object-fit: cover; margin: 6px auto 18px; display: grid; place-items: center;
-      font-size: 80px; background: var(--grad); box-shadow: 0 20px 60px #a855f755; }
+      font-size: 80px; background: var(--panel-2); box-shadow: 0 24px 60px rgba(0,0,0,.45); }
     .hero.spin { animation: rot 14s linear infinite; border-radius: 50%; }
     @keyframes rot { to { transform: rotate(360deg); } }
-    h1 { margin: 0 0 4px; font-size: 26px; letter-spacing: -.3px; }
+    h1 { margin: 0 0 4px; font-family: var(--font-display); font-size: 30px; letter-spacing: -.5px; }
     .style { color: var(--muted); font-size: 13px; margin-bottom: 20px; }
     .pt { display: flex; align-items: center; gap: 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 10px 12px; margin: 8px 0; text-align: left; }
     .pt .seek { flex: 1; }
     .lyrics { text-align: left; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; margin-top: 16px; }
     .lyrics summary { padding: 14px 16px; cursor: pointer; font-weight: 700; }
     .lyrics pre { margin: 0; padding: 0 16px 16px; white-space: pre-wrap; font-family: inherit; line-height: 1.6; }
-    .cta { margin-top: 26px; padding: 20px; border-radius: 18px; background: linear-gradient(135deg, #7c3aed22, #ec489922); border: 1px solid var(--line); }
+    .cta { margin-top: 26px; padding: 22px; border-radius: 18px; background: var(--panel); border: 1px solid var(--line); }
     .cta p { margin: 0 0 12px; color: var(--muted); }
     .brandline { margin-top: 22px; font-size: 12px; color: var(--muted); display: flex; gap: 6px; justify-content: center; align-items: center; }
     .brandline img { width: 18px; height: 18px; border-radius: 5px; }
@@ -47,6 +50,8 @@
     const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
     const fmt = (d) => { d = Math.max(0, Math.round(d || 0)); return `${Math.floor(d / 60)}:${String(d % 60).padStart(2, "0")}`; };
     const el = document.getElementById("gift");
+    const PLAY = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" stroke="none" d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg>';
+    const PAUSE = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect fill="currentColor" x="6" y="5" width="4.2" height="14" rx="1.2"/><rect fill="currentColor" x="13.8" y="5" width="4.2" height="14" rx="1.2"/></svg>';
     const token = new URLSearchParams(location.search).get("s") || "";
 
     async function load() {
@@ -63,23 +68,23 @@
       document.title = `${s.title} 🎵`;
       const cover = s.tracks.find((t) => t.image)?.image;
       el.innerHTML = `
-        <div class="small muted" style="margin-bottom:8px">🎁 ${T.forYou}</div>
-        ${cover ? `<img class="hero" id="hero" src="${esc(cover)}" alt="" />` : `<div class="hero" id="hero">🎵</div>`}
+        <div class="small muted" style="margin-bottom:10px">${T.forYou}</div>
+        ${cover ? `<img class="hero" id="hero" src="${esc(cover)}" alt="" />` : `<img class="hero" id="hero" src="icons/icon-512.png" alt="" />`}
         <h1>${esc(s.title)}</h1>
         <div class="style">${esc(s.style)}</div>
         ${s.tracks.map((t, n) => `
           <div class="pt">
-            <button class="play big" data-n="${n}">▶</button>
+            <button class="play big" data-n="${n}" aria-label="Play">${PLAY}</button>
             <div class="seek"><span class="cur">0:00</span><input type="range" min="0" max="1000" value="0" data-n="${n}" /><span>${fmt(t.duration)}</span></div>
             ${s.tracks.length > 1 ? `<span class="small muted">${T.v} ${n + 1}</span>` : ""}
           </div>`).join("")}
-        ${s.lyrics ? `<details class="lyrics"><summary>📝 ${T.lyrics}</summary><pre>${esc(s.lyrics)}</pre></details>` : ""}
-        <div class="cta"><p>${T.makeText}</p><a class="btn primary block" href="./">🎵 ${T.make}</a></div>
+        ${s.lyrics ? `<details class="lyrics"><summary>${T.lyrics}</summary><pre>${esc(s.lyrics)}</pre></details>` : ""}
+        <div class="cta"><p>${T.makeText}</p><a class="btn primary block" href="./">${T.make}</a></div>
         <div class="brandline"><img src="icons/logo-small.svg" alt="" />${esc(C.APP_NAME || "Melodia")}</div>`;
 
       const audio = new Audio(); let cur = -1;
       const rows = [...el.querySelectorAll(".pt")];
-      const sync = () => rows.forEach((row, n) => { row.querySelector(".play").textContent = n === cur && !audio.paused ? "❚❚" : "▶"; });
+      const sync = () => rows.forEach((row, n) => { row.querySelector(".play").innerHTML = n === cur && !audio.paused ? PAUSE : PLAY; });
       el.querySelectorAll(".play").forEach((b) => b.onclick = () => {
         const n = +b.dataset.n;
         if (n === cur) { audio.paused ? audio.play() : audio.pause(); return; }
@@ -97,7 +102,7 @@
         rows[cur].querySelector(".cur").textContent = fmt(audio.currentTime);
       });
     }).catch(() => {
-      el.innerHTML = `<div class="hero">🎵</div><p class="muted">${T.nf}</p><a class="btn primary" href="./">🎵 ${T.make}</a>`;
+      el.innerHTML = `<img class="hero" src="icons/icon-512.png" alt="" /><p class="muted">${T.nf}</p><a class="btn primary" href="./">${T.make}</a>`;
     });
   })();
   </script>
