@@ -45,7 +45,8 @@ const T = {
     regen: "New version", instr: "Instrumental", extend: "Extend", share: "Share", play: "Play", pause: "Pause",
     karaoke: "Karaoke", kIntro: "Sing along with the lyrics in time with the music: without vocals like real karaoke, or with the original vocals to learn the song.",
     kCost: (n) => `Costs ${n} credit${n === 1 ? "" : "s"} once for this version, then it's free forever.`, kMake: "Make karaoke",
-    kPreparing: "Taking the vocals out…", kPreparing2: "Usually 1–2 minutes. You can close this and come back.",
+    kPrepTitle: "Making your karaoke", kSteps: ["Taking the vocals out…", "Separating the music…", "Syncing the lyrics…", "Almost ready…"], kHide: "Hide",
+    kPreparing2: "Usually 1–2 minutes. You can hide this, we'll tell you when it's ready.", kReady: (ti) => `Karaoke for "${ti}" is ready!`, kOpen: "Open",
     kVocals: "Vocals", kNoVox: "Without vocals", kWithVox: "With vocals", kNoTiming: "Word timing isn't available for this version, the lyrics follow the song roughly.",
     kFailed: "Couldn't make the karaoke this time. Your credit was returned.", kRetry: "Try again", kTap: "Press play and sing!",
     editBtn: "Edit lyrics", editTitle: "Edit the lyrics", editHint: "Change any line yourself, or tell Melodia what to change. Then make a new version (1 credit).",
@@ -92,7 +93,8 @@ const T = {
     regen: "ახალი ვერსია", instr: "ინსტრუმენტალი", extend: "გაგრძელება", share: "გაზიარება", play: "დაკვრა", pause: "პაუზა",
     karaoke: "კარაოკე", kIntro: "იმღერე ტექსტთან ერთად, რომელიც მუსიკას დროში მიჰყვება: ვოკალის გარეშე, როგორც ნამდვილ კარაოკეში, ან ორიგინალი ვოკალით, სიმღერის სასწავლად.",
     kCost: (n) => `ამ ვერსიისთვის ერთჯერადად ${n} კრედიტი ღირს, მერე სამუდამოდ უფასოა.`, kMake: "კარაოკეს შექმნა",
-    kPreparing: "ვოკალს ვაშორებ…", kPreparing2: "ჩვეულებრივ 1–2 წუთი სჭირდება. შეგიძლია დახურო და მერე დაბრუნდე.",
+    kPrepTitle: "კარაოკე მზადდება", kSteps: ["ვოკალს ვაშორებ…", "მუსიკას ვყოფ…", "ტექსტს ვასინქრონებ…", "თითქმის მზადაა…"], kHide: "დამალვა",
+    kPreparing2: "ჩვეულებრივ 1–2 წუთი სჭირდება. შეგიძლია დამალო, მზად რომ იქნება გეტყვი.", kReady: (ti) => `„${ti}“-ის კარაოკე მზადაა!`, kOpen: "გახსნა",
     kVocals: "ვოკალი", kNoVox: "ვოკალის გარეშე", kWithVox: "ვოკალით", kNoTiming: "ამ ვერსიისთვის სიტყვების ზუსტი დრო მიუწვდომელია, ტექსტი სიმღერას დაახლოებით მიჰყვება.",
     kFailed: "კარაოკე ამჯერად ვერ შეიქმნა. კრედიტი დაგიბრუნდა.", kRetry: "თავიდან ცდა", kTap: "დააჭირე დაკვრას და იმღერე!",
     editBtn: "ტექსტის შეცვლა", editTitle: "ტექსტის შეცვლა", editHint: "ნებისმიერი ხაზი თავად შეცვალე, ან უთხარი Melodia-ს რა შეცვალოს. მერე შექმენი ახალი ვერსია (1 კრედიტი).",
@@ -869,86 +871,168 @@ function openEdit(songId) {
 }
 
 // ───────────────────────── Karaoke ─────────────────────────
-const K = { el: null, audio: new Audio(), raf: 0, lines: [], cur: -1, timer: 0, vocals: false, songId: null, n: 0 };
+const K = { el: null, audio: new Audio(), raf: 0, lines: [], d: -2, songId: null, n: 0, vocals: false, src: null, polls: {}, sheet: null };
+const KFAIL = ["CREATE_TASK_FAILED", "GENERATE_AUDIO_FAILED", "CALLBACK_EXCEPTION", "FAILED_TIMEOUT"];
+const kKey = (id, n) => `${id}:${n}`;
+
+// Words → lines. Section tags ([Verse 1]) can be split over several words; Suno sometimes
+// returns unusable times for a stretch of words, so those are re-spread between good neighbours.
 function karaokeLines(words, lyrics, duration) {
   const lines = []; let line = [];
   const push = () => { if (line.length) lines.push(line); line = []; };
   if (words.length) {
-    let inTag = false; // section tags like [Verse 1] can be split over several words
+    let inTag = false;
     for (const w of words) {
       String(w.w).split("\n").forEach((part, i) => {
         if (i > 0) push();
         let txt = "";
         for (const ch of part) { if (ch === "[") inTag = true; else if (ch === "]") inTag = false; else if (!inTag) txt += ch; }
         txt = txt.trim();
-        if (txt) line.push({ w: txt, s: w.s, e: w.e });
+        if (txt) line.push({ w: txt, s: +w.s || 0, e: +w.e || 0 });
       });
     }
     push();
+    const flat = lines.flat();
+    // mark good timings: a real length, moving forward in time
+    let last = 0;
+    flat.forEach((w) => { w.ok = w.e - w.s >= 0.04 && w.s >= last - 0.05; if (w.ok) last = w.e; });
+    for (let i = 0; i < flat.length; i++) {
+      if (flat[i].ok) continue;
+      let j = i; while (j < flat.length && !flat[j].ok) j++;
+      const from = i > 0 ? flat[i - 1].e : 0;
+      const run = flat.slice(i, j); const chars = run.reduce((a, w) => a + w.w.length + 1, 0);
+      const to = j < flat.length ? flat[j].s : from + chars * 0.09;
+      let tm = from;
+      run.forEach((w) => { const d = ((to - from) * (w.w.length + 1)) / chars; w.s = tm; w.e = tm + d; tm += d; });
+      i = j;
+    }
   } else {
-    // no timing: spread the lyric lines evenly over the song
     const ls = String(lyrics || "").split("\n").map((x) => x.replace(/\[[^\]]*\]/g, "").trim()).filter(Boolean);
     const step = (duration || 180) / Math.max(ls.length, 1);
     ls.forEach((l, i) => { const ws = l.split(/\s+/); ws.forEach((w, j) => line.push({ w, s: i * step + (j * step) / ws.length, e: i * step + ((j + 1) * step) / ws.length })); push(); });
   }
-  return lines.map((ws) => ({ ws, s: ws[0].s, e: ws[ws.length - 1].e }));
+  return lines.map((ws) => {
+    // the fill of a held last note should not crawl for many seconds
+    ws.forEach((w) => { w.f = Math.min(w.e, w.s + Math.max(0.3, w.w.length * 0.09) + 1.2); });
+    return { ws, s: ws[0].s, e: ws[ws.length - 1].f };
+  });
 }
+
 function closeKaraoke() {
-  K.audio.pause(); cancelAnimationFrame(K.raf); clearTimeout(K.timer);
+  K.audio.pause(); cancelAnimationFrame(K.raf);
   K.el?.remove(); K.el = null; K.songId = null;
 }
+
 async function openKaraoke(songId, n) {
   const s = S.songs[songId]; if (!s) return;
   audio.pause(); syncPlayState();
-  closeKaraoke();
-  K.songId = songId; K.n = n; K.vocals = false;
-  K.el = document.createElement("div"); K.el.className = "kara";
-  K.el.innerHTML = `<div class="kara-head"><div class="kara-t"><span class="kara-badge">${ic("mic")} ${t("karaoke")}</span><b>${esc(s.title || "")}</b> <span class="muted">v${n + 1}</span></div>
-    <button class="icon-btn" data-act="kara-close" aria-label="Close">${ic("close")}</button></div>
-    <div class="kara-body" id="kara-body"><div class="kara-msg"><div class="dots"><i></i><i></i><i></i></div></div></div>
-    <div class="kara-foot hidden" id="kara-foot"></div>`;
-  document.body.appendChild(K.el);
-  await karaokeLoad(false);
-}
-async function karaokeLoad(create) {
-  const id = K.songId, n = K.n; if (!id) return;
-  const res = await api("karaoke", { songId: id, n, create }).catch(() => null);
-  if (K.songId !== id) return;
-  if (res && res.status === 402) { closeKaraoke(); toast(t("noCredits")); return openBuy(); }
+  const res = await api("karaoke", { songId, n }).catch(() => null);
   const data = res && res.ok ? await res.json() : null;
-  if (!data) return karaokeMsg(`<p>${t("err")}</p>`);
+  if (!data) return toast(t("err"));
   const k = data.karaoke;
-  if (!k) {
-    return karaokeMsg(`<div class="kara-intro">${ic("mic")}<p>${t("kIntro")}</p><p class="small muted">${t("kCost", data.cost)}</p>
-      <button class="btn primary" id="kara-make">${ic("mic")} ${t("kMake")}</button></div>`, () => {
-      $("#kara-make").onclick = (e) => { if (S.credits < data.cost) { closeKaraoke(); toast(t("noCredits")); return openBuy(); } e.target.disabled = true; karaokeLoad(true).then(refreshCredits); };
-    });
-  }
-  if (k.status === "SUCCESS" && k.instrumental) return karaokeReady(k);
-  if (["CREATE_TASK_FAILED", "GENERATE_AUDIO_FAILED", "CALLBACK_EXCEPTION", "FAILED_TIMEOUT"].includes(k.status)) {
+  if (k?.status === "SUCCESS" && k.instrumental) return karaokeScreen(songId, n, k);
+  if (k && KFAIL.includes(k.status)) return karaokeIntro(songId, n, data.cost, true);
+  if (k) return karaokePrep(songId, n);
+  karaokeIntro(songId, n, data.cost, false);
+}
+
+function karaokeIntro(songId, n, cost, failedBefore) {
+  const s = S.songs[songId];
+  showModal(`<div class="kara-sheet">
+      <div class="kara-ic">${ic("mic")}</div>
+      <h3>${t("karaoke")}</h3>
+      <p class="muted" style="margin:6px 0 0">${esc(s.title || "")} · v${n + 1}</p>
+      ${failedBefore ? `<p class="small" style="color:var(--err)">${t("kFailed")}</p>` : ""}
+      <p>${t("kIntro")}</p>
+      <p class="small muted">${t("kCost", cost)}</p>
+      <div class="foot"><button class="btn ghost" data-act="close">${t("cancel")}</button><button class="btn primary" id="kara-make">${ic("mic")} ${t("kMake")}</button></div>
+    </div>`);
+  $("#kara-make").onclick = async (e) => {
+    if (S.credits < cost) { closeModal(); toast(t("noCredits")); return openBuy(); }
+    e.target.disabled = true;
+    const res = await api("karaoke", { songId, n, create: true }).catch(() => null);
+    if (res && res.status === 402) { closeModal(); toast(t("noCredits")); return openBuy(); }
+    if (!res || !res.ok) { closeModal(); refreshCredits(); return toast(t("kFailed")); }
     refreshCredits();
-    return karaokeMsg(`<p>${t("kFailed")}</p><button class="btn ghost" id="kara-retry">${t("kRetry")}</button>`, () => { $("#kara-retry").onclick = () => karaokeLoad(true).then(refreshCredits); });
-  }
-  karaokeMsg(`<div class="kara-intro"><div class="dots"><i></i><i></i><i></i></div><p><b>${t("kPreparing")}</b></p><p class="small muted">${t("kPreparing2")}</p></div>`);
-  K.timer = setTimeout(() => karaokeLoad(false), 5000);
+    karaokePrep(songId, n);
+  };
 }
-function karaokeMsg(html, after) {
-  if (!K.el) return;
-  $("#kara-body").innerHTML = `<div class="kara-msg">${html}</div>`; $("#kara-foot").classList.add("hidden");
-  after && after();
+
+function karaokePrep(songId, n) {
+  const s = S.songs[songId]; const key = kKey(songId, n);
+  K.sheet = key;
+  showModal(`<div class="kara-sheet">
+      <div class="kara-ic spin">${ic("mic")}</div>
+      <h3>${t("kPrepTitle")}</h3>
+      <p class="muted" style="margin:6px 0 14px">${esc(s.title || "")} · v${n + 1}</p>
+      <div class="progress"><div></div></div>
+      <p class="gen-msg" id="kara-step" style="margin-top:12px">${esc(t("kSteps")[0])}</p>
+      <p class="small muted">${t("kPreparing2")}</p>
+      <div class="foot"><button class="btn ghost" data-act="close">${t("kHide")}</button></div>
+    </div>`);
+  const started = K.polls[key]?.started || Date.now();
+  const stepTimer = setInterval(() => {
+    const el = $("#kara-step"); if (!el || K.sheet !== key) return clearInterval(stepTimer);
+    const steps = t("kSteps"); el.textContent = steps[Math.min(steps.length - 1, Math.floor((Date.now() - started) / 20000))];
+  }, 2000);
+  karaokePoll(songId, n);
 }
-function karaokeReady(k) {
-  const s = S.songs[K.songId]; const tr = s.tracks[K.n];
+
+function karaokePoll(songId, n) {
+  const key = kKey(songId, n);
+  if (K.polls[key]?.on) return;
+  K.polls[key] = { on: true, started: K.polls[key]?.started || Date.now() };
+  const tick = async () => {
+    const res = await api("karaoke", { songId, n }).catch(() => null);
+    const k = res && res.ok ? (await res.json()).karaoke : null;
+    const sheetOpen = K.sheet === key && !$("#modal").classList.contains("hidden") && $("#kara-step");
+    if (k?.status === "SUCCESS" && k.instrumental) {
+      K.polls[key].on = false;
+      if (sheetOpen) { closeModal(); return karaokeScreen(songId, n, k); }
+      return actionToast(t("kReady", S.songs[songId]?.title || ""), t("kOpen"), () => karaokeScreen(songId, n, k));
+    }
+    if (k && KFAIL.includes(k.status)) { K.polls[key].on = false; if (sheetOpen) closeModal(); refreshCredits(); return toast(t("kFailed"), 5000); }
+    setTimeout(tick, 5000);
+  };
+  setTimeout(tick, 4000);
+}
+
+function actionToast(msg, label, fn) {
+  document.querySelector(".atoast")?.remove();
+  const el = document.createElement("div"); el.className = "atoast slide-up";
+  el.innerHTML = `<span>${ic("mic")} ${esc(msg)}</span><button class="btn small primary">${esc(label)}</button><button class="icon-btn sm" aria-label="Close">${ic("close")}</button>`;
+  el.querySelector(".btn").onclick = () => { el.remove(); fn(); };
+  el.querySelector(".icon-btn").onclick = () => el.remove();
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 20000);
+}
+
+function karaokeScreen(songId, n, k) {
+  closeKaraoke(); closeModal(); K.sheet = null;
+  audio.pause(); syncPlayState();
+  const s = S.songs[songId]; const tr = s.tracks[n];
+  K.songId = songId; K.n = n; K.vocals = false; K.d = -2;
   K.lines = karaokeLines(k.words || [], s.lyrics, tr.duration);
-  K.cur = -1;
   K.src = { inst: k.instrumental, vocal: trackUrl(tr) };
   K.audio.src = K.src.inst;
-  $("#kara-body").innerHTML = `${k.words?.length ? "" : `<p class="small muted kara-note">${t("kNoTiming")}</p>`}
-    <div class="kara-lines" id="kara-lines"><div class="kara-pad"></div>${K.lines.map((l, i) => `<p class="kl" data-i="${i}">${l.ws.map((w) => `<span>${esc(w.w)}</span>`).join(" ")}</p>`).join("")}<div class="kara-pad"></div></div>`;
-  const foot = $("#kara-foot"); foot.classList.remove("hidden");
-  foot.innerHTML = `<button class="play big" id="kara-play" aria-label="${t("play")}">${ic("play")}</button>
-    <div class="seek"><span id="kara-cur">0:00</span><input type="range" id="kara-seek" min="0" max="1000" value="0" /><span id="kara-dur">${tr.duration ? fmtDur(tr.duration) : ""}</span></div>
-    <div class="seg" role="group"><button class="on" data-vox="0">${t("kNoVox")}</button><button data-vox="1">${t("kWithVox")}</button></div>`;
+  const cover = (s.tracks || []).find((x) => x.image)?.image;
+  K.el = document.createElement("div"); K.el.className = "kara";
+  K.el.innerHTML = `<div class="kara-bg" ${cover ? `style="background-image:url('${esc(cover)}')"` : ""}></div>
+    <div class="kara-head"><div class="kara-t"><span class="kara-badge">${ic("mic")} ${t("karaoke")}</span><b>${esc(s.title || "")}</b></div>
+      <button class="icon-btn" data-act="kara-close" aria-label="Close">${ic("close")}</button></div>
+    <div class="kara-stage">
+      <p class="kara-prev" id="kp"></p>
+      <div class="kara-count" id="kc"><i></i><i></i><i></i></div>
+      <p class="kara-cur" id="kcur"></p>
+      <p class="kara-next" id="kn"></p>
+      ${k.words?.length ? "" : `<p class="small muted kara-note">${t("kNoTiming")}</p>`}
+    </div>
+    <div class="kara-foot">
+      <button class="play big" id="kara-play" aria-label="${t("play")}">${ic("play")}</button>
+      <div class="seek"><span id="kara-cur">0:00</span><input type="range" id="kara-seek" min="0" max="1000" value="0" /><span id="kara-dur">${tr.duration ? fmtDur(tr.duration) : ""}</span></div>
+      <div class="seg" role="group"><button class="on" data-vox="0">${t("kNoVox")}</button><button data-vox="1">${t("kWithVox")}</button></div>
+    </div>`;
+  document.body.appendChild(K.el);
   $("#kara-play").onclick = () => K.audio.paused ? K.audio.play().catch(() => {}) : K.audio.pause();
   $("#kara-seek").oninput = (e) => { if (K.audio.duration) K.audio.currentTime = (e.target.value / 1000) * K.audio.duration; };
   K.el.querySelectorAll(".seg button").forEach((b) => b.onclick = () => {
@@ -959,20 +1043,37 @@ function karaokeReady(k) {
     K.audio.addEventListener("loadedmetadata", () => { K.audio.currentTime = tm; if (playing) K.audio.play().catch(() => {}); }, { once: true });
   });
   K.audio.onplay = K.audio.onpause = () => { const b = $("#kara-play"); if (b) b.innerHTML = ic(K.audio.paused ? "play" : "pause"); };
-  K.audio.onloadedmetadata = () => { const d = $("#kara-dur"); if (d) d.textContent = fmtDur(K.audio.duration); };
+  K.audio.onloadedmetadata = () => { const d = $("#kara-dur"); if (d && isFinite(K.audio.duration)) d.textContent = fmtDur(K.audio.duration); };
+  K.audio.onended = () => { K.audio.currentTime = 0; };
+  const lineText = (l) => (l ? l.ws.map((w) => esc(w.w)).join(" ") : "");
   const tick = () => {
     if (!K.el) return;
-    const tm = K.audio.currentTime;
-    let i = -1; for (let j = 0; j < K.lines.length; j++) if (K.lines[j].s <= tm + 0.15) i = j; else break;
-    if (i !== K.cur) {
-      K.el.querySelectorAll(".kl").forEach((p, j) => { p.classList.toggle("cur", j === i); p.classList.toggle("past", j < i); });
-      const p = K.el.querySelector(`.kl[data-i="${Math.max(i, 0)}"]`);
-      p?.scrollIntoView({ block: "center", behavior: K.cur === -1 ? "auto" : "smooth" });
-      K.cur = i;
+    const tm = K.audio.currentTime, L = K.lines;
+    // which line to show: the one being sung, or the next one once the previous has finished
+    let i = -1; for (let j = 0; j < L.length; j++) if (L[j].s <= tm + 0.25) i = j; else break;
+    let d = i < 0 ? 0 : i;
+    if (i >= 0 && L[i + 1] && tm > L[i].e + 0.8) d = i + 1;
+    if (d !== K.d) {
+      K.d = d;
+      $("#kp").innerHTML = lineText(L[d - 1]);
+      $("#kcur").innerHTML = L[d] ? L[d].ws.map((w) => `<span class="w">${esc(w.w)}</span>`).join(" ") : "";
+      $("#kn").innerHTML = lineText(L[d + 1]);
+      const cur = $("#kcur"); cur.classList.remove("in"); void cur.offsetWidth; cur.classList.add("in");
     }
-    if (i >= 0) K.el.querySelectorAll(`.kl[data-i="${i}"] span`).forEach((sp, j) => sp.classList.toggle("on", K.lines[i].ws[j].s <= tm));
-    const c = $("#kara-cur"); if (c) c.textContent = fmtDur(tm);
-    const sk = $("#kara-seek"); if (sk && isFinite(K.audio.duration) && K.audio.duration) { if (document.activeElement !== sk) sk.value = (tm / K.audio.duration) * 1000; sk.style.setProperty("--p", `${(tm / K.audio.duration) * 100}%`); }
+    // letter-by-letter fill of the current line
+    const cl = L[d];
+    if (cl) $("#kcur").querySelectorAll(".w").forEach((sp, j) => {
+      const w = cl.ws[j]; const f = tm <= w.s ? 0 : tm >= w.f ? 100 : ((tm - w.s) / (w.f - w.s)) * 100;
+      sp.style.setProperty("--f", f.toFixed(1) + "%");
+    });
+    // count-in dots before a line that follows a pause
+    const prevEnd = d > 0 ? L[d - 1].e : 0; const wait = cl ? cl.s - tm : 0;
+    const showCount = cl && wait > 0 && wait <= 3.2 && cl.s - prevEnd > 3.5;
+    const kc = $("#kc"); kc.classList.toggle("on", !!showCount);
+    if (showCount) kc.querySelectorAll("i").forEach((dot, j) => dot.classList.toggle("off", j >= Math.ceil(wait)));
+    $("#kara-cur").textContent = fmtDur(tm);
+    const sk = $("#kara-seek");
+    if (sk && isFinite(K.audio.duration) && K.audio.duration) { if (document.activeElement !== sk) sk.value = (tm / K.audio.duration) * 1000; sk.style.setProperty("--p", `${(tm / K.audio.duration) * 100}%`); }
     K.raf = requestAnimationFrame(tick);
   };
   cancelAnimationFrame(K.raf); K.raf = requestAnimationFrame(tick);
@@ -1222,8 +1323,8 @@ async function demoApi(name, body) {
       S.credits -= 1; k = S.demoK[key] = { status: "PENDING", _t: Date.now(), words: [] };
     }
     if (k.status === "PENDING" && Date.now() - k._t > 6000) {
-      const s = S.songs[body.songId]; let tt = 0.3; const words = [];
-      for (const l of String(s.lyrics || "").split("\n")) { for (const w of l.split(/\s+/).filter(Boolean)) { words.push({ w, s: tt, e: tt + 0.25 }); tt += 0.3; } if (words.length) words[words.length - 1].w += "\n"; }
+      const s = S.songs[body.songId]; let tt = 4; const words = [];
+      for (const l of String(s.lyrics || "").split("\n")) { for (const w of l.split(/\s+/).filter(Boolean)) { words.push({ w, s: tt, e: tt + 0.4 }); tt += 0.5; } if (words.length) words[words.length - 1].w += "\n"; }
       Object.assign(k, { status: "SUCCESS", instrumental: "demo.wav", words });
     }
     return ok({ karaoke: { status: k.status, words: k.words, instrumental: k.instrumental || null }, cost: 1 });
