@@ -357,25 +357,34 @@ return (async (req) => {
   let full = "";
   const stream = new ReadableStream({
     async pull(controller) {
-      const { done, value } = await reader.read();
-      if (done) {
-        controller.close();
-        if (full.trim()) background(learn(user.id, mem.notes, messages, full)); // keep learning about this user
-        return;
-      }
-      buf += dec.decode(value, { stream: true });
-      let i;
-      while ((i = buf.indexOf("\n")) >= 0) {
-        const line = buf.slice(0, i).trim();
-        buf = buf.slice(i + 1);
-        if (!line.startsWith("data:")) continue;
-        try {
-          const ev = JSON.parse(line.slice(5).trim());
-          if (ev.type === "content_block_delta" && ev.delta?.type === "text_delta") {
-            full += ev.delta.text;
-            controller.enqueue(enc.encode(ev.delta.text));
-          }
-        } catch { /* ignore keep-alives */ }
+      // Keep reading until we have text to send (or the stream ends) — a pull that
+      // enqueues nothing would never be called again and the reply would hang.
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) {
+          controller.close();
+          if (full.trim()) background(learn(user.id, mem.notes, messages, full)); // keep learning about this user
+          return;
+        }
+        buf += dec.decode(value, { stream: true });
+        let sent = false;
+        let i;
+        while ((i = buf.indexOf("\n")) >= 0) {
+          const line = buf.slice(0, i).trim();
+          buf = buf.slice(i + 1);
+          if (!line.startsWith("data:")) continue;
+          try {
+            const ev = JSON.parse(line.slice(5).trim());
+            if (ev.type === "content_block_delta" && ev.delta?.type === "text_delta") {
+              full += ev.delta.text;
+              controller.enqueue(enc.encode(ev.delta.text));
+              sent = true;
+            } else if (ev.type === "error") {
+              console.error("claude stream error", JSON.stringify(ev.error));
+            }
+          } catch { /* ignore keep-alives */ }
+        }
+        if (sent) return;
       }
     },
     cancel() { reader.cancel(); },
