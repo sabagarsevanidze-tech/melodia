@@ -781,7 +781,7 @@ async function send(textArg, opts = {}) {
   if (uiSwitched) renderApp(); else { renderChatList(); renderMain(); renderPrefs(); }
   $("#send").disabled = true;
 
-  const history = chat.messages.slice(0, -1).map((m) => ({ role: m.role, content: m.content }));
+  const history = chat.messages.slice(0, -1).filter((m) => String(m.content || "").trim()).map((m) => ({ role: m.role, content: m.content }));
   if (DEMO && await demoClaude(history, chat.prefs, reply)) {
     reply.typing = false; S.streaming = false; $("#send").disabled = false; saveChats(); paintLast(); return;
   }
@@ -1626,7 +1626,14 @@ async function submitGeneration(body, attachTo, btn) {
     if (res.status === 402) { closeModal(); refreshCredits(); toast(t("noCredits")); return openBuy(); }
     if (!res.ok) { btn.disabled = false; refreshCredits(); return toast(j.error === "provider_busy" ? t("busy") : t("err")); }
     const s = j.song; S.songs[s.id] = s;
-    if (attachTo) { (attachTo.songs = attachTo.songs || []).push(s.id); saveChats(); }
+    if (attachTo) {
+      // a new version of an older song goes to the bottom of the chat, not back into the old message
+      // (otherwise the old "your song is ready" text sits under a song that is still composing)
+      const chat = S.chats.find((c) => c.messages.includes(attachTo));
+      if (chat && chat.messages[chat.messages.length - 1] !== attachTo) chat.messages.push({ role: "assistant", content: "", songs: [s.id] });
+      else (attachTo.songs = attachTo.songs || []).push(s.id);
+      saveChats();
+    }
     closeModal(); refreshCredits(); renderMain(); poll(s.id);
     if (!attachTo && S.view !== "library") { S.view = "library"; renderNav(); renderMain(); }
   } catch { btn.disabled = false; toast(t("err")); }
