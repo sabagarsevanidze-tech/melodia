@@ -16,7 +16,7 @@ window.MELODIA_CONFIG = {
   PAYMENTS_ENABLED: false,
 
   // Show "Continue with Google" (enable Google in Supabase → Authentication → Providers first)
-  GOOGLE_LOGIN: false,
+  GOOGLE_LOGIN: true,
 
   // Paddle → Developer tools → Authentication → Client-side token
   PADDLE_ENV: "sandbox",     // "sandbox" for testing, "production" when live
