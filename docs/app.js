@@ -99,7 +99,7 @@ const PREFS = {
   genre: [["", "Any genre", "ჟანრი: ნებისმიერი"], ["pop", "Pop", "პოპი"], ["rock", "Rock", "როკი"], ["hip-hop / rap", "Hip-hop", "ჰიპ-ჰოპი"],
     ["R&B", "R&B", "R&B"], ["ballad", "Ballad", "ბალადა"], ["EDM / dance", "Dance", "საცეკვაო"], ["acoustic folk", "Folk", "ფოლკი"],
     ["Georgian folk, polyphonic choir", "Georgian folk", "ქართული ხალხური"], ["jazz", "Jazz", "ჯაზი"], ["reggaeton", "Reggaeton", "რეგეტონი"],
-    ["lo-fi", "Lo-fi", "ლო-ფაი"], ["children's song", "Kids song", "საბავშვო"], ["rock ballad", "Rock ballad", "როკ-ბალადა"]],
+    ["lo-fi", "Lo-fi", "ლო-ფაი"], ["children's song", "Kids song", "საბავშვო"]],
   mood: [["", "Any mood", "განწყობა: ნებისმიერი"], ["happy", "Happy", "მხიარული"], ["romantic", "Romantic", "რომანტიკული"], ["sad", "Sad", "სევდიანი"],
     ["energetic", "Energetic", "ენერგიული"], ["calm", "Calm", "მშვიდი"], ["epic", "Epic", "ეპიკური"], ["funny", "Funny", "სასაცილო"], ["nostalgic", "Nostalgic", "ნოსტალგიური"]],
   occasion: [["", "Any occasion", "შემთხვევა: ნებისმიერი"], ["birthday", "Birthday", "დაბადების დღე"], ["wedding", "Wedding", "ქორწილი"],
