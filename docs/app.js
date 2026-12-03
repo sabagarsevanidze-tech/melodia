@@ -43,6 +43,21 @@ const T = {
     memEmpty: "Nothing yet. Melodia learns as you create songs together.", memForget: "Forget everything", memForgetSure: "Yes, erase it", memGone: "Done, Melodia forgot everything about you.",
     delete: "Delete", demoDl: "Download works in the real app — this is a demo.",
     regen: "New version", instr: "Instrumental", extend: "Extend", share: "Share", play: "Play", pause: "Pause",
+    myVoice: "My voice", inMyVoice: "In my voice", vTitle: "Songs in your own voice",
+    vIntro: "Record yourself singing once, and from then on Melodia can sing any of your songs in your own voice. A perfect personal gift.",
+    vPrice: (c, sc) => `Creating your voice: ${c} credits, once. Each song in your voice: ${sc} credits.`,
+    vTips: "Find a quiet place. Sing clearly for 15–30 seconds: any song you know, or the lines below.",
+    vConsent: "This is my own voice, and I agree to it being used to sing my songs.",
+    vSampleLines: "Happy birthday to you, happy birthday to you,\nhappy birthday dear friend, happy birthday to you.\nLa la la, la la la, la la la la la…",
+    vRec: "Record", vStop: "Stop", vAgain: "Record again", vUse: "Use this recording", vSend: "Send",
+    vMin: (n) => `Sing at least ${n} seconds`, vMic: "Please allow the microphone to record your voice.",
+    vChecking: "Preparing your check phrase…", vChecking2: "Takes about a minute.",
+    vPhraseTitle: "Now sing this phrase", vPhraseText: "This confirms it's really your voice. Singing works best.",
+    vNewPhrase: "Get a new phrase", vMismatch: "That recording didn't match. Please sing the phrase again, clearly.",
+    vCreating: "Creating your voice…", vCreating2: "Usually 1–3 minutes. You can hide this, we'll tell you when it's ready.",
+    vReady: "Your voice is ready!", vReadyText: "Switch on \"In my voice\" when you make a song, and it will be sung in your voice.",
+    vReadyToast: "Your voice is ready!", vMake: "Make a song in my voice", vFailed: "Your voice couldn't be created this time. Your credits were returned. You can try again with a cleaner recording.",
+    vTryAgain: "Try again", vNeedVoice: "Make songs in your own voice →", vSongCost: (n) => `In your voice: ${n} credits`,
     karaoke: "Karaoke", kIntro: "Sing along with the lyrics in time with the music: without vocals like real karaoke, or with the original vocals to learn the song.",
     kCost: (n) => `Costs ${n} credit${n === 1 ? "" : "s"} once for this version, then it's free forever.`, kMake: "Make karaoke",
     kPrepTitle: "Making your karaoke", kSteps: ["Taking the vocals out…", "Separating the music…", "Syncing the lyrics…", "Almost ready…"], kHide: "Hide",
@@ -96,6 +111,21 @@ const T = {
     memEmpty: "ჯერ არაფერი. Melodia ერთად შექმნილი სიმღერებიდან სწავლობს.", memForget: "ყველაფრის დავიწყება", memForgetSure: "დიახ, წაშალე", memGone: "მზადაა, Melodia-მ შენზე ყველაფერი დაივიწყა.",
     delete: "წაშლა", demoDl: "ჩამოტვირთვა ნამდვილ აპში იმუშავებს — ეს დემოა.",
     regen: "ახალი ვერსია", instr: "ინსტრუმენტალი", extend: "გაგრძელება", share: "გაზიარება", play: "დაკვრა", pause: "პაუზა",
+    myVoice: "ჩემი ხმა", inMyVoice: "ჩემი ხმით", vTitle: "სიმღერები შენი ხმით",
+    vIntro: "ერთხელ ჩაიწერე როგორ მღერი და შემდეგ Melodia ნებისმიერ შენს სიმღერას შენი ხმით იმღერებს. იდეალური პირადი საჩუქარია.",
+    vPrice: (c, sc) => `ხმის შექმნა: ${c} კრედიტი, ერთჯერადად. ყოველი სიმღერა შენი ხმით: ${sc} კრედიტი.`,
+    vTips: "წყნარ ადგილას იყავი. მკაფიოდ იმღერე 15–30 წამი: ნებისმიერი სიმღერა, რომელიც იცი, ან ქვემოთ მოცემული ხაზები.",
+    vConsent: "ეს ჩემი საკუთარი ხმაა და ვეთანხმები, რომ ჩემი სიმღერები ამ ხმით შეიქმნას.",
+    vSampleLines: "Happy birthday to you, happy birthday to you,\nhappy birthday dear friend, happy birthday to you.\nლა ლა ლა, ლა ლა ლა, ლა ლა ლა ლა ლა…",
+    vRec: "ჩაწერა", vStop: "გაჩერება", vAgain: "თავიდან ჩაწერა", vUse: "ამ ჩანაწერის გამოყენება", vSend: "გაგზავნა",
+    vMin: (n) => `იმღერე მინიმუმ ${n} წამი`, vMic: "ხმის ჩასაწერად მიკროფონზე წვდომა დაუშვი.",
+    vChecking: "საკონტროლო ფრაზას ვამზადებ…", vChecking2: "დაახლოებით წუთი სჭირდება.",
+    vPhraseTitle: "ახლა ეს ფრაზა იმღერე", vPhraseText: "ასე დასტურდება, რომ ეს ნამდვილად შენი ხმაა. მღერით ყველაზე კარგად გამოდის.",
+    vNewPhrase: "ახალი ფრაზა", vMismatch: "ჩანაწერი არ დაემთხვა. ფრაზა თავიდან, მკაფიოდ იმღერე.",
+    vCreating: "შენს ხმას ვქმნი…", vCreating2: "ჩვეულებრივ 1–3 წუთი სჭირდება. შეგიძლია დამალო, მზად რომ იქნება გეტყვი.",
+    vReady: "შენი ხმა მზადაა!", vReadyText: "სიმღერის შექმნისას ჩართე „ჩემი ხმით“ და სიმღერა შენი ხმით შეიქმნება.",
+    vReadyToast: "შენი ხმა მზადაა!", vMake: "სიმღერა ჩემი ხმით", vFailed: "ხმა ამჯერად ვერ შეიქმნა. კრედიტები დაგიბრუნდა. სცადე თავიდან, უფრო სუფთა ჩანაწერით.",
+    vTryAgain: "თავიდან ცდა", vNeedVoice: "სიმღერები შენი ხმით →", vSongCost: (n) => `შენი ხმით: ${n} კრედიტი`,
     karaoke: "კარაოკე", kIntro: "იმღერე ტექსტთან ერთად, რომელიც მუსიკას დროში მიჰყვება: ვოკალის გარეშე, როგორც ნამდვილ კარაოკეში, ან ორიგინალი ვოკალით, სიმღერის სასწავლად.",
     kCost: (n) => `ამ ვერსიისთვის ერთჯერადად ${n} კრედიტი ღირს, მერე სამუდამოდ უფასოა.`, kMake: "კარაოკეს შექმნა",
     kPrepTitle: "კარაოკე მზადდება", kSteps: ["ვოკალს ვაშორებ…", "მუსიკას ვყოფ…", "ტექსტს ვასინქრონებ…", "თითქმის მზადაა…"], kHide: "დამალვა",
@@ -444,6 +474,7 @@ function renderApp() {
         <div class="bottom">
           ${C.PAYMENTS_ENABLED ? `<button class="btn small primary" data-act="buy">${ic("star")} ${t("buy")}</button>` : ""}
           ${S.deferredInstall ? `<button class="side-link" data-act="install">${ic("install")} ${t("install")}</button>` : ""}
+          <button class="side-link" data-act="voice">${ic("mic")} ${t("myVoice")}${S.voice?.ready ? ` <span class="vok">${ic("check")}</span>` : ""}</button>
           <button class="side-link" data-act="memory">${ic("memory")} ${t("memBtn")}</button>
           <button class="side-link" data-act="lang">${ic("globe")} ${t("lang")}</button>
           ${C.SUPPORT_EMAIL ? `<a class="side-link" href="mailto:${esc(C.SUPPORT_EMAIL)}">${ic("mail")} ${t("support")}</a>` : ""}
@@ -650,6 +681,7 @@ function renderSongCard(id) {
     ${done && DEMO ? `<div class="small muted">ℹ️ ${t("demoSong")}</div>` : ""}
     ${done ? `<div class="card-actions">
       ${s.instrumental || !s.lyrics ? "" : `<button class="btn small ghost" data-act="edit" data-song="${id}">${ic("edit")} ${t("editBtn")}</button>`}
+      ${s.instrumental || !s.lyrics || s.voice ? "" : `<button class="btn small ghost vbtn" data-act="myvoice" data-song="${id}">${ic("mic")} ${t("inMyVoice")}</button>`}
       <button class="btn small ghost" data-act="regen" data-song="${id}">${ic("redo")} ${t("regen")}</button>
       ${s.instrumental ? "" : `<button class="btn small ghost" data-act="instr" data-song="${id}">${ic("piano")} ${t("instr")}</button>`}
       <button class="btn small ghost" data-act="share" data-song="${id}">${ic("share")} ${t("share")}</button>
@@ -840,6 +872,7 @@ function openGenerate(song, attachTo) {
     <div id="g-lyrics-wrap" class="${song.instrumental ? "hidden" : ""}"><label class="field">${t("lyrics")}</label><textarea id="g-lyrics" rows="9" maxlength="5000">${esc(song.lyrics)}</textarea></div>
     <div class="toggle-row">
       <label><input type="checkbox" id="g-inst" ${song.instrumental ? "checked" : ""} /> ${t("instrumental")}</label>
+      ${S.voice?.ready ? `<label class="vtoggle"><input type="checkbox" id="g-myvoice" ${song.myVoice ? "checked" : ""} /> ${ic("mic")} ${t("inMyVoice")} <span class="small muted">(${t("vSongCost", S.voiceSongCost || 2)})</span></label>` : `<a href="#" class="small" data-act="voice">${t("vNeedVoice")}</a>`}
       <label>${t("voice")}: <select id="g-voice" style="width:auto;padding:6px 10px">
         <option value="">${t("any")}</option><option value="f">${t("female")}</option><option value="m">${t("male")}</option></select></label>
       <label>${t("length")}: <select id="g-len" style="width:auto;padding:6px 10px">
@@ -850,6 +883,7 @@ function openGenerate(song, attachTo) {
   $("#g-go").onclick = () => submitGeneration({
     title: $("#g-title").value, style: $("#g-style").value, lyrics: $("#g-lyrics").value,
     instrumental: $("#g-inst").checked, vocalGender: $("#g-voice").value, duration: +$("#g-len").value,
+    myVoice: !!$("#g-myvoice")?.checked && !$("#g-inst").checked,
   }, attachTo, $("#g-go"));
 }
 
@@ -1378,6 +1412,164 @@ async function karaokeRecord(withVox, tall) {
   }, 1000 / 30);
 }
 
+// ───────────────────────── My voice (Suno Voice) ─────────────────────────
+S.voice = null; S.voiceCost = 3; S.voiceSongCost = 2;
+const V = { poll: 0, rec: null };
+async function loadVoice() {
+  const res = await api("voice", { action: "status" }).catch(() => null);
+  const j = res && res.ok ? await res.json() : null;
+  if (j) { S.voice = j.voice; if (j.cost) S.voiceCost = j.cost; }
+  return S.voice;
+}
+const vOpen = () => !$("#modal").classList.contains("hidden") && $("#vsheet");
+function vSheet(html) { showModal(`<div class="kara-sheet" id="vsheet">${html}</div>`); }
+
+async function openVoice() {
+  closeModal();
+  vSheet(`<div class="kara-ic spin">${ic("mic")}</div><p class="muted">…</p>`);
+  const v = await loadVoice();
+  renderVoice(v);
+}
+function renderVoice(v) {
+  if (!vOpen()) return;
+  const st = v?.status || "none";
+  if (st === "none" || st === "failed") {
+    vSheet(`<div class="kara-ic">${ic("mic")}</div><h3>${t("vTitle")}</h3>
+      ${st === "failed" ? `<p class="small" style="color:var(--err)">${t("vFailed")}</p>` : ""}
+      <p>${t("vIntro")}</p><p class="small muted">${t("vPrice", S.voiceCost, S.voiceSongCost)}</p>
+      <p class="small">${t("vTips")}</p>
+      <pre class="vlines">${esc(t("vSampleLines"))}</pre>
+      <div id="vrec"></div>
+      <label class="vconsent"><input type="checkbox" id="vconsent" /> ${t("vConsent")}</label>
+      <div class="foot"><button class="btn ghost" data-act="close">${t("cancel")}</button><button class="btn primary" id="vgo" disabled>${ic("check")} ${t("vUse")}</button></div>`);
+    if (st === "failed") api("voice", { action: "reset" }).catch(() => {});
+    const recd = recorder($("#vrec"), 12, 30, (blob) => { V.sample = blob; check(); });
+    const check = () => { $("#vgo").disabled = !(V.sample && $("#vconsent").checked); };
+    V.sample = null; $("#vconsent").onchange = check;
+    $("#vgo").onclick = async (e) => {
+      if (S.credits < S.voiceCost) { closeModal(); toast(t("noCredits")); return openBuy(); }
+      e.target.disabled = true; recd.lock();
+      const audio = await toWavB64(V.sample);
+      const lang = ["en", "es", "fr", "pt", "de", "ja", "ko", "hi", "ru", "zh"].find((x) => (navigator.language || "en").toLowerCase().startsWith(x)) || "en";
+      const res = await api("voice", { action: "start", audio, lang, consent: true }).catch(() => null);
+      const j = res ? await res.json().catch(() => ({})) : {};
+      refreshCredits();
+      if (res?.status === 402) { closeModal(); toast(t("noCredits")); return openBuy(); }
+      if (!res?.ok) { e.target.disabled = false; return toast(t("err")); }
+      S.voice = j.voice; renderVoice(S.voice); voicePoll();
+    };
+    return;
+  }
+  if (st === "validating") {
+    vSheet(`<div class="kara-ic spin">${ic("mic")}</div><h3>${t("vChecking")}</h3><div class="progress"><div></div></div><p class="small muted">${t("vChecking2")}</p>
+      <div class="foot"><button class="btn ghost" data-act="close">${t("kHide")}</button></div>`);
+    return voicePoll();
+  }
+  if (st === "need_phrase") {
+    vSheet(`<div class="kara-ic">${ic("mic")}</div><h3>${t("vPhraseTitle")}</h3>
+      ${v.error === "phrase_mismatch" ? `<p class="small" style="color:var(--err)">${t("vMismatch")}</p>` : ""}
+      <p class="small muted">${t("vPhraseText")}</p>
+      <div class="vphrase">${esc(v.phrase || "")}</div>
+      <div id="vrec"></div>
+      <div class="foot"><button class="btn ghost" id="vnew">${t("vNewPhrase")}</button><button class="btn primary" id="vsend" disabled>${ic("check")} ${t("vSend")}</button></div>`);
+    let blob = null;
+    const recd = recorder($("#vrec"), 3, 30, (b) => { blob = b; $("#vsend").disabled = !b; });
+    $("#vsend").onclick = async (e) => {
+      e.target.disabled = true; recd.lock();
+      const res = await api("voice", { action: "verify", audio: await toWavB64(blob) }).catch(() => null);
+      const j = res ? await res.json().catch(() => ({})) : {};
+      if (!res?.ok) { e.target.disabled = false; return toast(t("err")); }
+      S.voice = j.voice; renderVoice(S.voice); voicePoll();
+    };
+    $("#vnew").onclick = async (e) => {
+      e.target.disabled = true;
+      const res = await api("voice", { action: "newphrase" }).catch(() => null);
+      const j = res ? await res.json().catch(() => ({})) : {};
+      if (!res?.ok) { e.target.disabled = false; return toast(t("err")); }
+      S.voice = j.voice; renderVoice(S.voice); voicePoll();
+    };
+    return;
+  }
+  if (st === "creating") {
+    vSheet(`<div class="kara-ic spin">${ic("mic")}</div><h3>${t("vCreating")}</h3><div class="progress"><div></div></div><p class="small muted">${t("vCreating2")}</p>
+      <div class="foot"><button class="btn ghost" data-act="close">${t("kHide")}</button></div>`);
+    return voicePoll();
+  }
+  if (st === "ready") {
+    vSheet(`<div class="kara-ic">${ic("check")}</div><h3>${t("vReady")}</h3><p>${t("vReadyText")}</p><p class="small muted">${t("vSongCost", S.voiceSongCost)}</p>
+      <div class="foot"><button class="btn primary" data-act="close">${ic("mic")} ${t("vMake")}</button></div>`);
+  }
+}
+function voicePoll() {
+  if (V.poll) return;
+  V.poll = setTimeout(async function tick() {
+    const before = S.voice?.status;
+    const v = await loadVoice();
+    const st = v?.status;
+    if (st !== before && vOpen()) renderVoice(v);
+    if (st === "ready") { V.poll = 0; renderApp(); if (!vOpen()) actionToast(t("vReadyToast"), t("vMake"), () => openVoice()); else renderVoice(v); return; }
+    if (st === "failed") { V.poll = 0; refreshCredits(); if (vOpen()) renderVoice(v); else toast(t("vFailed"), 6000); return; }
+    if (st === "need_phrase" && !vOpen()) { V.poll = 0; return actionToast(t("vPhraseTitle"), t("kOpen"), () => openVoice()); }
+    if (st === "need_phrase") { V.poll = 0; return; }
+    V.poll = setTimeout(tick, 4000);
+  }, 4000);
+}
+
+// Microphone recorder widget: big button, timer, level meter, preview.
+function recorder(el, minS, maxS, onDone) {
+  let mr = null, stream = null, chunks = [], t0 = 0, iv = 0, raf = 0, locked = false, url = null;
+  const draw = (state, secs = 0) => {
+    el.innerHTML = `<div class="vrec ${state}">
+      <button class="vrec-btn" type="button">${state === "rec" ? `<i class="sq"></i>` : ic("mic")}</button>
+      <div class="vrec-info"><b>${state === "rec" ? fmtDur(secs) + " / " + fmtDur(maxS) : state === "done" ? fmtDur(secs) : t("vRec")}</b>
+        <div class="vlevel"><i id="vlv"></i></div>
+        <span class="small muted">${state === "rec" ? (secs < minS ? t("vMin", minS) : t("vStop")) : state === "done" ? "" : t("vMin", minS)}</span></div>
+      ${state === "done" ? `<audio controls src="${url}"></audio><button class="btn small ghost vagain" type="button">${ic("redo")} ${t("vAgain")}</button>` : ""}
+    </div>`;
+    el.querySelector(".vrec-btn").onclick = () => { if (locked) return; state === "rec" ? stop() : start(); };
+    el.querySelector(".vagain")?.addEventListener("click", () => { if (!locked) { onDone(null); draw("idle"); } });
+  };
+  const start = async () => {
+    try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: true } }); }
+    catch { return toast(t("vMic"), 5000); }
+    audio.pause(); K.audio?.pause?.();
+    chunks = []; mr = new MediaRecorder(stream); mr.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+    mr.onstop = () => {
+      stream.getTracks().forEach((x) => x.stop()); clearInterval(iv); cancelAnimationFrame(raf);
+      const secs = (Date.now() - t0) / 1000;
+      if (secs < minS) { toast(t("vMin", minS)); return draw("idle"); }
+      const blob = new Blob(chunks, { type: mr.mimeType || "audio/webm" }); url && URL.revokeObjectURL(url); url = URL.createObjectURL(blob);
+      draw("done", secs); onDone(blob);
+    };
+    // level meter
+    const ac = new (window.AudioContext || window.webkitAudioContext)(); const an = ac.createAnalyser(); an.fftSize = 512;
+    ac.createMediaStreamSource(stream).connect(an); const buf = new Uint8Array(an.fftSize);
+    const lv = () => { an.getByteTimeDomainData(buf); let m = 0; for (const x of buf) m = Math.max(m, Math.abs(x - 128)); const bar = el.querySelector("#vlv"); if (bar) bar.style.width = Math.min(100, (m / 128) * 160) + "%"; raf = requestAnimationFrame(lv); };
+    mr.start(); t0 = Date.now(); draw("rec", 0); lv();
+    iv = setInterval(() => { const s2 = (Date.now() - t0) / 1000; if (s2 >= maxS) return stop(); const b = el.querySelector(".vrec-info b"); if (b) b.textContent = fmtDur(s2) + " / " + fmtDur(maxS); const sp = el.querySelector(".vrec-info .small"); if (sp) sp.textContent = s2 < minS ? t("vMin", minS) : t("vStop"); }, 250);
+    mr.addEventListener("stop", () => ac.close(), { once: true });
+  };
+  const stop = () => { if (mr && mr.state !== "inactive") mr.stop(); };
+  draw("idle");
+  return { lock: () => { locked = true; } };
+}
+// Any recorded audio → 44.1 kHz mono 16-bit WAV, base64
+async function toWavB64(blob) {
+  const raw = await blob.arrayBuffer();
+  const dec = await new (window.AudioContext || window.webkitAudioContext)().decodeAudioData(raw);
+  const SR = 44100; const len = Math.ceil(dec.duration * SR);
+  const off = new OfflineAudioContext(1, len, SR); const src = off.createBufferSource(); src.buffer = dec; src.connect(off.destination); src.start();
+  const pcm = (await off.startRendering()).getChannelData(0);
+  const out = new DataView(new ArrayBuffer(44 + pcm.length * 2));
+  const w = (o, sx) => [...sx].forEach((c, i) => out.setUint8(o + i, c.charCodeAt(0)));
+  w(0, "RIFF"); out.setUint32(4, 36 + pcm.length * 2, true); w(8, "WAVE"); w(12, "fmt "); out.setUint32(16, 16, true); out.setUint16(20, 1, true); out.setUint16(22, 1, true);
+  out.setUint32(24, SR, true); out.setUint32(28, SR * 2, true); out.setUint16(32, 2, true); out.setUint16(34, 16, true); w(36, "data"); out.setUint32(40, pcm.length * 2, true);
+  for (let i = 0; i < pcm.length; i++) out.setInt16(44 + i * 2, Math.max(-1, Math.min(1, pcm[i])) * 0x7fff, true);
+  const bytes = new Uint8Array(out.buffer); let bin = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  return btoa(bin);
+}
+
 function openExtend(songId, n) {
   if (needCredit()) return;
   const s = S.songs[songId];
@@ -1522,6 +1714,10 @@ document.addEventListener("click", async (e) => {
     case "instr": if (song) openGenerate({ title: `${song.title} (instrumental)`.slice(0, 80), style: song.style, lyrics: "", instrumental: true }, findMessageWithSong(song.id)); break;
     case "extend": openExtend(el.dataset.song, +el.dataset.n); break;
     case "edit": openEdit(el.dataset.song); break;
+    case "voice": e.preventDefault?.(); openVoice(); break;
+    case "myvoice": { const sg = S.songs[el.dataset.song]; if (!sg) break;
+      if (S.voice?.ready) openGenerate({ title: sg.title, style: sg.style, lyrics: sg.lyrics, instrumental: false, myVoice: true }, findMessageWithSong(sg.id));
+      else openVoice(); break; }
     case "kara-close": closeKaraoke(); break;
     case "kara-video": karaokeVideoDialog(); break;
     case "karaoke": openKaraoke(el.dataset.song, +el.dataset.n); break;
@@ -1615,6 +1811,16 @@ async function demoApi(name, body) {
     return ok({ song: s });
   }
   if (name === "share") return ok({ share_id: "demo" });
+  if (name === "voice") {
+    S.demoV = S.demoV || { status: "none" }; const v = S.demoV;
+    if (body.action === "start") { if (S.credits < 3) return new Response("{}", { status: 402 }); S.credits -= 3; Object.assign(v, { status: "validating", _t: Date.now() }); }
+    if (body.action === "verify") Object.assign(v, { status: "creating", _t: Date.now() });
+    if (body.action === "newphrase") Object.assign(v, { status: "validating", _t: Date.now() });
+    if (body.action === "reset") Object.assign(v, { status: "none" });
+    if (v.status === "validating" && Date.now() - v._t > 5000) Object.assign(v, { status: "need_phrase", phrase: "Sunshine on the river, music in the air" });
+    if (v.status === "creating" && Date.now() - v._t > 6000) v.status = "ready";
+    return ok({ voice: { status: v.status, phrase: v.status === "need_phrase" ? v.phrase : null, ready: v.status === "ready" }, cost: 3 });
+  }
   if (name === "karaoke") {
     S.demoK = S.demoK || {}; const key = body.songId + ":" + body.n; let k = S.demoK[key];
     if (!k && !body.create) return ok({ karaoke: null, cost: 1 });
@@ -1637,7 +1843,7 @@ async function start() {
   loadChats();
   S.cur = S.chats[0]?.id || null;
   renderApp();
-  await Promise.all([refreshCredits(), loadSongs()]);
+  await Promise.all([refreshCredits(), loadSongs(), loadVoice().then((v) => { if (v?.ready) renderApp(); if (["validating", "creating"].includes(v?.status)) voicePoll(); }).catch(() => {})]);
   if (S.view === "library") renderMain();
 }
 
