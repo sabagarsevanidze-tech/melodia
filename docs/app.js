@@ -923,7 +923,7 @@ document.addEventListener("click", async (e) => {
     case "google": S.sb.auth.signInWithOAuth({ provider: "google", options: { redirectTo: location.origin + location.pathname } }); break;
     case "back": e.preventDefault(); renderAuth("email"); break;
     case "logout": e.preventDefault(); audio.pause(); if (DEMO) { S.session = null; renderAuth(); } else await S.sb.auth.signOut(); break;
-    case "new": S.view = "chat"; S.cur = null; S.draftPrefs = {}; renderApp(); $("#input").focus(); break;
+    case "new": audio.pause(); S.player = { songId: null, n: 0 }; S.view = "chat"; S.cur = null; S.draftPrefs = {}; renderApp(); $("#input").focus(); break;
     case "open": if (e.target.closest(".del")) return; S.view = "chat"; S.cur = el.dataset.id; app.classList.remove("drawer"); renderChatList(); renderPrefs(); renderMain(); renderNav(); break;
     case "del": showModal(`<h3>${t("del")}</h3><div class="foot"><button class="btn ghost" data-act="close">${t("cancel")}</button><button class="btn primary" data-act="del-yes" data-id="${el.dataset.id}">${t("delete")}</button></div>`); break;
     case "del-yes": S.chats = S.chats.filter((c) => c.id !== el.dataset.id); if (S.cur === el.dataset.id) S.cur = S.chats[0]?.id || null; saveChats(); closeModal(); renderChatList(); renderPrefs(); renderMain(); break;
@@ -1055,6 +1055,7 @@ async function start() {
 
 async function boot() {
   document.documentElement.lang = lang;
+  if (/error(_code)?=/.test(location.hash)) history.replaceState(null, "", location.pathname + location.search);
   if ("serviceWorker" in navigator && location.protocol !== "file:") navigator.serviceWorker.register("sw.js").catch(() => {});
   if (DEMO) { S.credits = 5; return renderAuth(); }
   S.sb = window.supabase.createClient(C.SUPABASE_URL, C.SUPABASE_ANON_KEY, { auth: { persistSession: true, detectSessionInUrl: true } });
