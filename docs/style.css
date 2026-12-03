@@ -294,3 +294,4 @@ label.field { display: block; margin: 14px 0 6px; font-size: 13px; color: var(--
   .modal .sheet { border-radius: 22px 22px 0 0; max-height: 92dvh; padding-bottom: calc(22px + var(--safe-b)); animation: slideUp .25s ease both; }
   .card-actions .btn { flex: 1; }
 }
+.picker-sub { display: block; font-family: var(--font); font-size: 12.5px; font-weight: 500; color: var(--faint); letter-spacing: 0; margin-top: 1px; }

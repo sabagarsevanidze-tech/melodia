@@ -96,10 +96,7 @@ const L = (en, ka) => (lang === "ka" ? ka : en);
 
 // Song settings shown above the composer: [value sent to AI, English label, Georgian label]
 const PREFS = {
-  genre: [["", "Any genre", "ჟანრი: ნებისმიერი"], ["pop", "Pop", "პოპი"], ["rock", "Rock", "როკი"], ["hip-hop / rap", "Hip-hop", "ჰიპ-ჰოპი"],
-    ["R&B", "R&B", "R&B"], ["ballad", "Ballad", "ბალადა"], ["EDM / dance", "Dance", "საცეკვაო"], ["acoustic folk", "Folk", "ფოლკი"],
-    ["Georgian folk, polyphonic choir", "Georgian folk", "ქართული ხალხური"], ["jazz", "Jazz", "ჯაზი"], ["reggaeton", "Reggaeton", "რეგეტონი"],
-    ["lo-fi", "Lo-fi", "ლო-ფაი"], ["children's song", "Kids song", "საბავშვო"]],
+  genre: [["", "Any genre", "ჟანრი: ნებისმიერი"]], // filled per song language, see GENRES
   mood: [["", "Any mood", "განწყობა: ნებისმიერი"], ["happy", "Happy", "მხიარული"], ["romantic", "Romantic", "რომანტიკული"], ["sad", "Sad", "სევდიანი"],
     ["energetic", "Energetic", "ენერგიული"], ["calm", "Calm", "მშვიდი"], ["epic", "Epic", "ეპიკური"], ["funny", "Funny", "სასაცილო"], ["nostalgic", "Nostalgic", "ნოსტალგიური"]],
   occasion: [["", "Any occasion", "შემთხვევა: ნებისმიერი"], ["birthday", "Birthday", "დაბადების დღე"], ["wedding", "Wedding", "ქორწილი"],
@@ -108,12 +105,61 @@ const PREFS = {
     ["Spanish", "Spanish", "ესპანური"], ["French", "French", "ფრანგული"], ["German", "German", "გერმანული"], ["Turkish", "Turkish", "თურქული"], ["Ukrainian", "Ukrainian", "უკრაინული"]],
 };
 
+// Genres offered for each song language: [style sent to the AI, English label, Georgian label]
+const GENRES = {
+  Georgian: [
+    ["Georgian estrada pop", "Georgian pop", "ქართული პოპი"], ["Georgian folk, polyphonic choir", "Polyphonic folk", "პოლიფონიური ხალხური"],
+    ["Georgian estrada, retro 70s-80s", "Retro estrada", "ქართული ესტრადა"], ["Georgian romance, guitar and voice", "Romance", "რომანსი"],
+    ["Georgian supra table song, festive male choir", "Supra song", "სუფრის სიმღერა"], ["Georgian mountain folk, panduri, chonguri", "Mountain folk", "მთის ხალხური"],
+    ["Georgian rock", "Georgian rock", "ქართული როკი"], ["Georgian hip-hop", "Georgian hip-hop", "ქართული ჰიპ-ჰოპი"],
+    ["Georgian ballad, piano", "Ballad", "ბალადა"], ["Georgian dance, lezginka rhythm", "Lezginka dance", "საცეკვაო, ლეკური"],
+    ["Georgian ethno-electronic", "Ethno-electronic", "ეთნო-ელექტრონული"], ["Georgian children's song", "Kids song", "საბავშვო"]],
+  English: [
+    ["pop", "Pop", "პოპი"], ["rock", "Rock", "როკი"], ["hip-hop", "Hip-hop", "ჰიპ-ჰოპი"], ["R&B, soul", "R&B / Soul", "R&B / სოული"],
+    ["country", "Country", "ქანთრი"], ["indie folk, acoustic", "Indie folk", "ინდი-ფოლკი"], ["EDM, dance", "Dance / EDM", "საცეკვაო"],
+    ["piano ballad", "Ballad", "ბალადა"], ["jazz, swing", "Jazz", "ჯაზი"], ["pop punk", "Pop punk", "პოპ-პანკი"], ["lo-fi chill", "Lo-fi", "ლო-ფაი"],
+    ["children's song", "Kids song", "საბავშვო"]],
+  Russian: [
+    ["Russian pop", "Russian pop", "რუსული პოპი"], ["Russian estrada", "Estrada", "ესტრადა"], ["Russian chanson", "Chanson", "შანსონი"],
+    ["Russian romance, guitar", "Romance", "რომანსი"], ["Russian bard song, acoustic guitar", "Bard song", "ბარდული სიმღერა"], ["Russian rock", "Russian rock", "რუსული როკი"],
+    ["Russian rap", "Russian rap", "რუსული რეპი"], ["Russian folk", "Folk", "ხალხური"], ["Russian dance pop, club", "Dance", "საცეკვაო"],
+    ["Russian ballad, piano", "Ballad", "ბალადა"], ["Russian indie, post-punk", "Indie / post-punk", "ინდი / პოსტ-პანკი"], ["Russian children's song", "Kids song", "საბავშვო"]],
+  Spanish: [
+    ["reggaeton", "Reggaeton", "რეგეტონი"], ["Latin pop", "Latin pop", "ლათინო პოპი"], ["bachata", "Bachata", "ბაჩატა"], ["salsa", "Salsa", "სალსა"],
+    ["flamenco", "Flamenco", "ფლამენკო"], ["cumbia", "Cumbia", "კუმბია"], ["bolero", "Bolero", "ბოლერო"], ["mariachi, ranchera", "Mariachi", "მარიაჩი"],
+    ["Latin trap", "Latin trap", "ლათინო ტრეპი"], ["Spanish rock", "Rock en español", "ესპანური როკი"], ["Latin ballad", "Ballad", "ბალადა"], ["Spanish children's song", "Kids song", "საბავშვო"]],
+  French: [
+    ["French chanson", "Chanson", "შანსონი"], ["French pop", "French pop", "ფრანგული პოპი"], ["French variété", "Variété", "ვარიეტე"],
+    ["French rap", "French rap", "ფრანგული რეპი"], ["French house, electro", "French electro", "ფრანგული ელექტრო"], ["jazz manouche, gypsy jazz", "Gypsy jazz", "ჯაზ-მანუში"],
+    ["French accordion musette", "Musette", "მიუზეტი (აკორდეონი)"], ["French indie pop", "Indie pop", "ინდი-პოპი"], ["French ballad, piano", "Ballad", "ბალადა"],
+    ["French rock", "French rock", "ფრანგული როკი"], ["zouk", "Zouk", "ზუკი"], ["French children's song", "Kids song", "საბავშვო"]],
+  German: [
+    ["German Schlager", "Schlager", "შლაგერი"], ["German pop", "German pop", "გერმანული პოპი"], ["Deutschrock", "German rock", "გერმანული როკი"],
+    ["Deutschrap", "German rap", "გერმანული რეპი"], ["Neue Deutsche Welle, 80s synth", "Neue Deutsche Welle", "ნოიე დოიჩე ველე"], ["German folk, Volksmusik", "Folk music", "ხალხური"],
+    ["techno", "Techno", "ტექნო"], ["German Liedermacher, acoustic", "Singer-songwriter", "ავტორის სიმღერა"], ["German ballad, piano", "Ballad", "ბალადა"],
+    ["German party song, Oktoberfest", "Party song", "წვეულების სიმღერა"], ["industrial metal, Neue Deutsche Härte", "Industrial rock", "ინდასტრიალ როკი"], ["German children's song", "Kids song", "საბავშვო"]],
+  Turkish: [
+    ["Turkish pop", "Turkish pop", "თურქული პოპი"], ["Arabesk", "Arabesk", "არაბესკი"], ["Turkish folk, Türk halk müziği", "Turkish folk", "თურქული ხალხური"],
+    ["Anatolian rock", "Anatolian rock", "ანატოლიური როკი"], ["Turkish rap", "Turkish rap", "თურქული რეპი"], ["Turkish classical, fasıl", "Fasıl", "ფასილი"],
+    ["Turkish fantezi", "Fantezi", "ფანტეზი"], ["Black Sea folk, kemençe, horon", "Black Sea horon", "შავიზღვისპირული ჰორონი"], ["Turkish ballad", "Ballad", "ბალადა"],
+    ["Turkish dance pop, darbuka", "Dance", "საცეკვაო"], ["Turkish indie", "Indie", "ინდი"], ["Turkish children's song", "Kids song", "საბავშვო"]],
+  Ukrainian: [
+    ["Ukrainian pop", "Ukrainian pop", "უკრაინული პოპი"], ["Ukrainian folk, bandura", "Ukrainian folk", "უკრაინული ხალხური"], ["Ukrainian folk-rock", "Folk-rock", "ფოლკ-როკი"],
+    ["Ukrainian rap", "Ukrainian rap", "უკრაინული რეპი"], ["Ukrainian ethno-electronic", "Ethno-electronic", "ეთნო-ელექტრონული"], ["Ukrainian rock", "Ukrainian rock", "უკრაინული როკი"],
+    ["Ukrainian estrada", "Estrada", "ესტრადა"], ["Ukrainian romance", "Romance", "რომანსი"], ["Ukrainian ballad, piano", "Ballad", "ბალადა"],
+    ["Ukrainian dance pop", "Dance", "საცეკვაო"], ["Ukrainian indie", "Indie", "ინდი"], ["Ukrainian children's song", "Kids song", "საბავშვო"]],
+};
+const ALL_GENRES = Object.values(GENRES).flat();
+// Song language picked in settings, or the app language when it's on "auto"
+const songLang = () => curPrefs().language || (lang === "ka" ? "Georgian" : "English");
+const genreList = () => GENRES[songLang()] || GENRES.English;
+
 // How each setting looks in the composer and in its picker
 const PREF_META = {
+  language: { icon: "globe", en: "Language", ka: "ენა", any: ["Same as my messages", "როგორც ვწერ"] },
   genre: { icon: "music", en: "Genre", ka: "ჟანრი", any: ["Let Melodia choose", "Melodia აარჩევს"], custom: ["Or describe your own style", "ან აღწერე შენი სტილი"], ph: ["e.g. 80s synth-pop with saxophone", "მაგ. 80-იანების სინთ-პოპი საქსოფონით"] },
   mood: { icon: "smile", en: "Mood", ka: "განწყობა", any: ["Any mood", "ნებისმიერი"] },
   occasion: { icon: "gift", en: "Occasion", ka: "შემთხვევა", any: ["No special occasion", "განსაკუთრებული არაფერი"], custom: ["Something else?", "სხვა რამ?"], ph: ["e.g. graduation, new baby", "მაგ. დამთავრება, ბავშვის დაბადება"] },
-  language: { icon: "globe", en: "Language", ka: "ენა", any: ["Same as my messages", "როგორც ვწერ"] },
 };
 const LANG_NATIVE = { Georgian: "ქართული", English: "English", Russian: "Русский", Spanish: "Español", French: "Français", German: "Deutsch", Turkish: "Türkçe", Ukrainian: "Українська" };
 
@@ -395,12 +441,14 @@ function renderChatList() {
 }
 
 function prefLabel(key, v) {
-  const o = PREFS[key].find((x) => x[0] === v);
+  const o = (key === "genre" ? ALL_GENRES : PREFS[key]).find((x) => x[0] === v);
   return o ? L(o[1], o[2]) : v;
 }
 function setPref(key, v) {
   const chat = currentChat(); const target = chat ? (chat.prefs = chat.prefs || {}) : S.draftPrefs;
   if (v) target[key] = v; else delete target[key];
+  // A genre from another language's list no longer fits: clear it (custom styles stay)
+  if (key === "language" && target.genre && ALL_GENRES.some((g) => g[0] === target.genre) && !genreList().some((g) => g[0] === target.genre)) delete target.genre;
   saveChats(); renderPrefs();
 }
 function renderPrefs() {
@@ -418,12 +466,12 @@ function renderPrefs() {
 }
 function openPref(key) {
   const m = PREF_META[key]; const cur = curPrefs()[key] || "";
-  const opts = PREFS[key].slice(1);
+  const opts = key === "genre" ? genreList() : PREFS[key].slice(1);
   const known = opts.some((o) => o[0] === cur);
   const opt = (v, label, sub) => `<button class="opt ${cur === v ? "sel" : ""}" data-act="pref-pick" data-key="${key}" data-v="${esc(v)}">
       <span class="ol">${esc(label)}${sub ? `<small>${esc(sub)}</small>` : ""}</span>${cur === v ? ic("check") : ""}</button>`;
   showModal(`<div class="picker">
-    <div class="picker-head"><span class="picker-ic">${ic(m.icon)}</span><h3>${esc(L(m.en, m.ka))}</h3>
+    <div class="picker-head"><span class="picker-ic">${ic(m.icon)}</span><h3>${esc(L(m.en, m.ka))}${key === "genre" ? `<small class="picker-sub">${esc(prefLabel("language", songLang()))}</small>` : ""}</h3>
       <button class="icon-btn sm" data-act="close" aria-label="Close">${ic("close")}</button></div>
     <div class="opts ${key === "language" ? "two" : ""}">
       ${opt("", L(m.any[0], m.any[1]))}
