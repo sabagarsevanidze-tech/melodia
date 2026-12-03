@@ -150,8 +150,30 @@ const GENRES = {
     ["Ukrainian dance pop", "Dance", "საცეკვაო"], ["Ukrainian indie", "Indie", "ინდი"], ["Ukrainian children's song", "Kids song", "საბავშვო"]],
 };
 const ALL_GENRES = Object.values(GENRES).flat();
-// Song language picked in settings, or the app language when it's on "auto"
-const songLang = () => curPrefs().language || (lang === "ka" ? "Georgian" : "English");
+// Guess the language of a chat message (null when unsure, e.g. "ok" or a name)
+function detectLang(text) {
+  const t = String(text || "");
+  const letters = t.replace(/[^\p{L}]/gu, "");
+  if (letters.length < 3) return null;
+  const count = (re) => (t.match(re) || []).length;
+  const geo = count(/[\u10A0-\u10FF]/g), cyr = count(/[\u0400-\u04FF]/g);
+  if (geo >= letters.length * 0.4) return "Georgian";
+  if (cyr >= letters.length * 0.4) return /[іїєґІЇЄҐ]/.test(t) ? "Ukrainian" : "Russian";
+  const words = t.toLowerCase().match(/[\p{L}']+/gu) || [];
+  if (words.length < 3) return null;
+  const score = (list, chars) => words.filter((w) => list.includes(w)).length + (chars ? count(chars) * 2 : 0);
+  const S2 = {
+    Spanish: score(["que", "el", "la", "para", "mi", "mis", "una", "canción", "cancion", "quiero", "con", "por", "es", "y", "de", "los", "las", "esposa", "amor", "cumpleaños"], /[ñ¿¡]/g),
+    French: score(["je", "le", "la", "les", "pour", "mon", "ma", "une", "chanson", "veux", "avec", "est", "et", "de", "des", "femme", "amour", "anniversaire"], /[çœàèùâêîôû]/g),
+    German: score(["ich", "und", "für", "fur", "mein", "meine", "ein", "eine", "lied", "möchte", "mit", "ist", "der", "die", "das", "frau", "liebe", "geburtstag"], /[äöüß]/g),
+    Turkish: score(["bir", "ve", "için", "icin", "benim", "şarkı", "sarki", "istiyorum", "ile", "bu", "çok", "eşim", "aşk", "doğum"], /[ğşıİ]/g),
+    English: score(["the", "a", "for", "my", "and", "i", "song", "want", "with", "is", "to", "of", "we", "about", "love", "birthday", "wife", "her", "his"]),
+  };
+  const best = Object.entries(S2).sort((a, b) => b[1] - a[1])[0];
+  return best[1] >= 2 ? best[0] : null;
+}
+// Song language: picked in settings, else the language the user writes in, else the app language
+const songLang = () => curPrefs().language || currentChat()?.detLang || (lang === "ka" ? "Georgian" : "English");
 const genreList = () => GENRES[songLang()] || GENRES.English;
 
 // How each setting looks in the composer and in its picker
@@ -669,13 +691,24 @@ async function send(textArg, opts = {}) {
 
   const chat = currentChat() || newChat();
   if (!chat.title && !opts.hidden) chat.title = text.slice(0, 48);
+  // Follow the language the user writes in: app language and genre list switch with it
+  let uiSwitched = false;
+  const det = opts.hidden ? null : detectLang(text);
+  if (det && det !== chat.detLang) {
+    chat.detLang = det;
+    const p = chat.prefs || {};
+    if (!p.language && p.genre && ALL_GENRES.some((g) => g[0] === p.genre) && !(GENRES[det] || GENRES.English).some((g) => g[0] === p.genre)) delete p.genre;
+    const ui = det === "Georgian" ? "ka" : "en";
+    if (ui !== lang) { lang = ui; store.set("melodia.lang", lang); document.documentElement.lang = lang; uiSwitched = true; }
+  }
   chat.messages.push(opts.hidden ? { role: "user", content: text, hidden: true } : { role: "user", content: text });
   const reply = { role: "assistant", content: "", typing: true, songs: [] };
   chat.messages.push(reply);
   chat.updated = Date.now();
   S.chats = [chat, ...S.chats.filter((c) => c.id !== chat.id)];
-  S.streaming = true; $("#send").disabled = true;
-  renderChatList(); renderMain();
+  S.streaming = true;
+  if (uiSwitched) renderApp(); else { renderChatList(); renderMain(); renderPrefs(); }
+  $("#send").disabled = true;
 
   const history = chat.messages.slice(0, -1).map((m) => ({ role: m.role, content: m.content }));
   if (DEMO && await demoClaude(history, chat.prefs, reply)) {
