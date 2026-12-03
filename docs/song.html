@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>A song for you 🎵 — Melodia</title>
+  <meta name="description" content="Someone made a song and wants you to hear it." />
+  <meta property="og:title" content="A song for you 🎵" />
+  <meta property="og:description" content="Someone made a song and wants you to hear it. Made with Melodia." />
+  <meta property="og:image" content="icons/icon-512.png" />
+  <meta name="theme-color" content="#0e0b16" />
+  <link rel="icon" type="image/png" href="icons/icon-192.png" />
+  <link rel="stylesheet" href="style.css" />
+  <style>
+    body { min-height: 100dvh; background: radial-gradient(120% 80% at 50% 0%, #2a1550 0%, var(--bg) 60%); }
+    .gift { max-width: 520px; margin: 0 auto; padding: calc(28px + var(--safe-t)) 18px calc(28px + var(--safe-b)); text-align: center; }
+    .hero { width: min(300px, 78vw); aspect-ratio: 1; border-radius: 26px; object-fit: cover; margin: 6px auto 18px; display: grid; place-items: center;
+      font-size: 80px; background: var(--grad); box-shadow: 0 20px 60px #a855f755; }
+    .hero.spin { animation: rot 14s linear infinite; border-radius: 50%; }
+    @keyframes rot { to { transform: rotate(360deg); } }
+    h1 { margin: 0 0 4px; font-size: 26px; letter-spacing: -.3px; }
+    .style { color: var(--muted); font-size: 13px; margin-bottom: 20px; }
+    .pt { display: flex; align-items: center; gap: 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 10px 12px; margin: 8px 0; text-align: left; }
+    .pt .seek { flex: 1; }
+    .lyrics { text-align: left; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; margin-top: 16px; }
+    .lyrics summary { padding: 14px 16px; cursor: pointer; font-weight: 700; }
+    .lyrics pre { margin: 0; padding: 0 16px 16px; white-space: pre-wrap; font-family: inherit; line-height: 1.6; }
+    .cta { margin-top: 26px; padding: 20px; border-radius: 18px; background: linear-gradient(135deg, #7c3aed22, #ec489922); border: 1px solid var(--line); }
+    .cta p { margin: 0 0 12px; color: var(--muted); }
+    .brandline { margin-top: 22px; font-size: 12px; color: var(--muted); display: flex; gap: 6px; justify-content: center; align-items: center; }
+    .brandline img { width: 18px; height: 18px; border-radius: 5px; }
+  </style>
+</head>
+<body>
+  <div class="gift" id="gift"><div class="progress" style="margin-top:40vh"><div></div></div></div>
+  <script src="config.js"></script>
+  <script>
+  (() => {
+    const C = window.MELODIA_CONFIG || {};
+    let saved = null; try { saved = localStorage.getItem("melodia.lang"); } catch {}
+    const lang = (saved || navigator.language || "").startsWith("ka") ? "ka" : "en";
+    const T = {
+      en: { lyrics: "Lyrics", make: "Make your own song", makeText: "Write lyrics with AI and turn them into a real song in a minute.", nf: "This song isn't available anymore.", v: "Version", forYou: "A song for you" },
+      ka: { lyrics: "ტექსტი", make: "შექმენი შენი სიმღერა", makeText: "დაწერე ტექსტი AI-სთან ერთად და ერთ წუთში აქციე ნამდვილ სიმღერად.", nf: "ეს სიმღერა აღარ არის ხელმისაწვდომი.", v: "ვერსია", forYou: "სიმღერა შენთვის" },
+    }[lang];
+    document.documentElement.lang = lang;
+    const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    const fmt = (d) => { d = Math.max(0, Math.round(d || 0)); return `${Math.floor(d / 60)}:${String(d % 60).padStart(2, "0")}`; };
+    const el = document.getElementById("gift");
+    const token = new URLSearchParams(location.search).get("s") || "";
+
+    async function load() {
+      if (!C.SUPABASE_URL || token === "demo") return {
+        title: lang === "ka" ? "ზაფხულის ფერები" : "Colors of Summer", style: "upbeat pop, summer, acoustic guitar",
+        lyrics: "[Verse 1]\n…\n\n[Chorus]\n…", tracks: [{ title: "", url: "demo.wav", duration: 154 }, { title: "", url: "demo.wav", duration: 161 }],
+      };
+      const r = await fetch(`${C.SUPABASE_URL}/functions/v1/api/share?s=${encodeURIComponent(token)}`, { headers: { apikey: C.SUPABASE_ANON_KEY } });
+      if (!r.ok) throw 0;
+      return r.json();
+    }
+
+    load().then((s) => {
+      document.title = `${s.title} 🎵`;
+      const cover = s.tracks.find((t) => t.image)?.image;
+      el.innerHTML = `
+        <div class="small muted" style="margin-bottom:8px">🎁 ${T.forYou}</div>
+        ${cover ? `<img class="hero" id="hero" src="${esc(cover)}" alt="" />` : `<div class="hero" id="hero">🎵</div>`}
+        <h1>${esc(s.title)}</h1>
+        <div class="style">${esc(s.style)}</div>
+        ${s.tracks.map((t, n) => `
+          <div class="pt">
+            <button class="play big" data-n="${n}">▶</button>
+            <div class="seek"><span class="cur">0:00</span><input type="range" min="0" max="1000" value="0" data-n="${n}" /><span>${fmt(t.duration)}</span></div>
+            ${s.tracks.length > 1 ? `<span class="small muted">${T.v} ${n + 1}</span>` : ""}
+          </div>`).join("")}
+        ${s.lyrics ? `<details class="lyrics"><summary>📝 ${T.lyrics}</summary><pre>${esc(s.lyrics)}</pre></details>` : ""}
+        <div class="cta"><p>${T.makeText}</p><a class="btn primary block" href="./">🎵 ${T.make}</a></div>
+        <div class="brandline"><img src="icons/icon-192.png" alt="" />${esc(C.APP_NAME || "Melodia")}</div>`;
+
+      const audio = new Audio(); let cur = -1;
+      const rows = [...el.querySelectorAll(".pt")];
+      const sync = () => rows.forEach((row, n) => { row.querySelector(".play").textContent = n === cur && !audio.paused ? "❚❚" : "▶"; });
+      el.querySelectorAll(".play").forEach((b) => b.onclick = () => {
+        const n = +b.dataset.n;
+        if (n === cur) { audio.paused ? audio.play() : audio.pause(); return; }
+        cur = n; audio.src = s.tracks[n].url; audio.play();
+      });
+      el.querySelectorAll("input[type=range]").forEach((r) => r.oninput = () => {
+        if (+r.dataset.n === cur && audio.duration) audio.currentTime = (r.value / 1000) * audio.duration;
+      });
+      ["play", "pause", "ended"].forEach((ev) => audio.addEventListener(ev, () => {
+        sync(); document.getElementById("hero").classList.toggle("spin", !audio.paused);
+      }));
+      audio.addEventListener("timeupdate", () => {
+        if (cur < 0 || !audio.duration) return;
+        rows[cur].querySelector("input").value = Math.round((audio.currentTime / audio.duration) * 1000);
+        rows[cur].querySelector(".cur").textContent = fmt(audio.currentTime);
+      });
+    }).catch(() => {
+      el.innerHTML = `<div class="hero">🎵</div><p class="muted">${T.nf}</p><a class="btn primary" href="./">🎵 ${T.make}</a>`;
+    });
+  })();
+  </script>
+</body>
+</html>

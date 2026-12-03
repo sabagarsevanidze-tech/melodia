@@ -1,0 +1,901 @@
+/* Melodia — chat → lyrics → song.  Plain JS, no build step. */
+(() => {
+"use strict";
+
+const C = window.MELODIA_CONFIG || {};
+const DEMO = !C.SUPABASE_URL;
+const FN = (name) => `${C.SUPABASE_URL}/functions/v1/api/${name}`;
+
+// ───────────────────────── i18n ─────────────────────────
+const T = {
+  en: {
+    tagline: "Write lyrics with AI, then turn them into real songs.",
+    email: "Email", sendCode: "Send login code", code: "6-digit code from your email",
+    verify: "Log in", or: "or", google: "Continue with Google", changeEmail: "Use another email",
+    codeSent: "We sent a code to", newChat: "+ New song", chats: "Chats", library: "My songs",
+    logout: "Log out", buy: "Buy credits", credits: "credits",
+    emptyTitle: "What should your song be about?",
+    emptyText: "Tell me who it's for and what happened: names, memories, little details. The more you share, the more personal the song. I'll write the lyrics right away.",
+    s1: "Birthday song for my sister Ana, she loves dancing and chocolate", s2: "A love song for my wife, we met 10 years ago in Tbilisi", s3: "Funny song about my cat Lucy who steals socks", s4: "A thank-you song for my mom",
+    placeholder: "Tell me your story…", hintFree: (n) => `Writing lyrics is free (${n} messages/day). Each song costs 1 credit.`,
+    makeSong: "🎵 Make this song", copy: "Copy", copied: "Copied",
+    genTitle: "Generate song", title: "Title", style: "Style (genre, mood, instruments)", lyrics: "Lyrics",
+    instrumental: "Instrumental (no vocals)", voice: "Voice", any: "Any", male: "Male", female: "Female",
+    cost: (c) => `Costs 1 credit · you have ${c}`, generate: "Generate", cancel: "Cancel",
+    pending: "Composing…", ready: "Ready", failed: "Failed — credit refunded", download: "Download",
+    gen2: "Usually 1–3 minutes. Feel free to keep chatting meanwhile.",
+    writing: "Writing your lyrics…", readyToast: "🎉 Your song is ready!", readyNote: "🎧 You got 2 versions, listen and pick your favourite. Love it? Share it 🔗",
+    genMsgs: ["✍️ Setting your words to music…", "🎹 Finding the melody…", "🥁 Adding the beat…", "🎤 The singer is warming up…", "🎚️ Mixing the sound…", "✨ Final touches…"],
+    genHint: "We'll compose 2 versions of your song. You can change anything below first.",
+    noCredits: "You're out of credits", buyTitle: "Get song credits", buyText: "1 credit = 1 generation (you get 2 versions of the song).",
+    secure: "Secure checkout by Paddle. Prices in USD.", bought: "Payment received! Credits will appear in a few seconds.",
+    limit: "You've reached today's free chat limit. Come back tomorrow.",
+    err: "Oops, something went wrong. Please try once more.", busy: "The studio is a bit busy right now. Try again in a minute, your credit is back.",
+    noSongs: "No songs yet. Write one in the chat!", del: "Delete this chat?", payNotReady: "Payments are not set up yet.",
+    demo: "DEMO MODE — add your Supabase keys in config.js to go live", lang: "ქართული", support: "Support",
+    install: "Install app", soon: "1 credit = 1 song (2 versions). Buying credits is coming soon.",
+    // song features
+    length: "Length", len60: "~1 min", len120: "~2 min", len180: "~3 min", len240: "~4 min", len360: "up to 6 min",
+    demoSong: "Demo: a short tune stands in for the song. In the real app you get a full-length song.",
+    memTitle: "What Melodia knows about you", memBtn: "What Melodia knows about me",
+    memText: "To write better songs for you, Melodia remembers your tastes, the people you write for and their special dates. Nothing sensitive is kept, and you can erase it any time.",
+    memEmpty: "Nothing yet. Melodia learns as you create songs together.", memForget: "Forget everything", memForgetSure: "Yes, erase it", memGone: "Done, Melodia forgot everything about you.",
+    delete: "Delete", demoDl: "Download works in the real app — this is a demo.",
+    regen: "New version", instr: "Instrumental", extend: "Extend", share: "Share", play: "Play", pause: "Pause",
+    extTitle: "Extend this song", extText: "Continues the song from its end. Add more lyrics, or leave empty for an instrumental continuation.",
+    extLyrics: "Lyrics for the continuation (optional)", extended: "continued",
+    shareText: (t) => `Listen to "${t}" — made with Melodia 🎵`, linkCopied: "Link copied — send it to anyone!",
+  },
+  ka: {
+    tagline: "დაწერე ტექსტი AI-სთან ერთად და აქციე ნამდვილ სიმღერად.",
+    email: "ელფოსტა", sendCode: "კოდის გაგზავნა", code: "6-ნიშნა კოდი ელფოსტიდან",
+    verify: "შესვლა", or: "ან", google: "Google-ით შესვლა", changeEmail: "სხვა ელფოსტა",
+    codeSent: "კოდი გაიგზავნა მისამართზე", newChat: "+ ახალი სიმღერა", chats: "ჩატები", library: "ჩემი სიმღერები",
+    logout: "გასვლა", buy: "კრედიტის ყიდვა", credits: "კრედიტი",
+    emptyTitle: "რაზე იყოს შენი სიმღერა?",
+    emptyText: "მომიყევი, ვისთვისაა და რა მოხდა: სახელები, მოგონებები, პატარა დეტალები. რაც მეტს მომიყვები, მით უფრო პირადული გამოვა სიმღერა. ტექსტს მაშინვე დავწერ.",
+    s1: "დაბადების დღის სიმღერა ჩემს დას, ანას — უყვარს ცეკვა და შოკოლადი", s2: "სასიყვარულო სიმღერა ჩემს ცოლს, 10 წლის წინ თბილისში გავიცანით", s3: "მხიარული სიმღერა ჩემს კატა ლუსიზე, რომელიც წინდებს იპარავს", s4: "მადლობის სიმღერა დედაჩემს",
+    placeholder: "მომიყევი შენი ამბავი…", hintFree: (n) => `ტექსტის წერა უფასოა (დღეში ${n} შეტყობინება). ყოველი სიმღერა = 1 კრედიტი.`,
+    makeSong: "🎵 სიმღერად აქციე", copy: "კოპირება", copied: "დაკოპირდა",
+    genTitle: "სიმღერის გენერაცია", title: "სათაური", style: "სტილი (ჟანრი, განწყობა, ინსტრუმენტები)", lyrics: "ტექსტი",
+    instrumental: "ინსტრუმენტალი (ვოკალის გარეშე)", voice: "ხმა", any: "ნებისმიერი", male: "მამაკაცი", female: "ქალი",
+    cost: (c) => `ღირს 1 კრედიტი · გაქვს ${c}`, generate: "გენერაცია", cancel: "გაუქმება",
+    pending: "იქმნება…", ready: "მზადაა", failed: "ვერ შეიქმნა — კრედიტი დაგიბრუნდა", download: "ჩამოტვირთვა",
+    gen2: "ჩვეულებრივ 1–3 წუთი სჭირდება. მანამდე შეგიძლია ჩატი გააგრძელო.",
+    writing: "ტექსტს ვწერ…", readyToast: "🎉 შენი სიმღერა მზადაა!", readyNote: "🎧 2 ვერსია გაქვს, მოუსმინე და აირჩიე საყვარელი. მოგეწონა? გაუზიარე 🔗",
+    genMsgs: ["✍️ სიტყვებს ნოტებზე ვაწყობ…", "🎹 მელოდიას ვარჩევ…", "🥁 რიტმს ვამატებ…", "🎤 მომღერალი ემზადება…", "🎚️ ხმას ვამიქსებ…", "✨ ბოლო შტრიხები…"],
+    genHint: "შენი სიმღერის 2 ვერსიას შევქმნით. თუ გინდა, ქვემოთ ჯერ რამე შეცვალე.",
+    noCredits: "კრედიტი აღარ გაქვს", buyTitle: "იყიდე კრედიტები", buyText: "1 კრედიტი = 1 გენერაცია (მიიღებ სიმღერის 2 ვერსიას).",
+    secure: "უსაფრთხო გადახდა Paddle-ით. ფასები დოლარშია.", bought: "გადახდა მიღებულია! კრედიტები რამდენიმე წამში გამოჩნდება.",
+    limit: "დღევანდელი უფასო ლიმიტი ამოიწურა. დაბრუნდი ხვალ.",
+    err: "უი, რაღაც ვერ გამოვიდა. სცადე კიდევ ერთხელ.", busy: "სტუდია ახლა ცოტა დაკავებულია. სცადე ერთ წუთში, კრედიტი დაგიბრუნდა.",
+    noSongs: "ჯერ სიმღერა არ გაქვს. დაწერე ჩატში!", del: "წავშალო ეს ჩატი?", payNotReady: "გადახდა ჯერ არ არის გამართული.",
+    demo: "დემო რეჟიმი — config.js-ში ჩაწერე Supabase-ის გასაღებები", lang: "English", support: "დახმარება",
+    install: "აპის დაყენება", soon: "1 კრედიტი = 1 სიმღერა (2 ვერსია). კრედიტების ყიდვა მალე დაემატება.",
+    length: "სიგრძე", len60: "~1 წუთი", len120: "~2 წუთი", len180: "~3 წუთი", len240: "~4 წუთი", len360: "6 წუთამდე",
+    demoSong: "დემო: სიმღერის ნაცვლად მოკლე მელოდია ჟღერს. ნამდვილ აპში სრული სიგრძის სიმღერას მიიღებ.",
+    memTitle: "რა იცის Melodia-მ შენზე", memBtn: "რა იცის Melodia-მ ჩემზე",
+    memText: "უკეთესი სიმღერებისთვის Melodia იმახსოვრებს შენს გემოვნებას, ადამიანებს, ვისთვისაც წერ, და მათ მნიშვნელოვან თარიღებს. სენსიტიური ინფორმაცია არ ინახება და ნებისმიერ დროს შეგიძლია წაშალო.",
+    memEmpty: "ჯერ არაფერი. Melodia ერთად შექმნილი სიმღერებიდან სწავლობს.", memForget: "ყველაფრის დავიწყება", memForgetSure: "დიახ, წაშალე", memGone: "მზადაა, Melodia-მ შენზე ყველაფერი დაივიწყა.",
+    delete: "წაშლა", demoDl: "ჩამოტვირთვა ნამდვილ აპში იმუშავებს — ეს დემოა.",
+    regen: "ახალი ვერსია", instr: "ინსტრუმენტალი", extend: "გაგრძელება", share: "გაზიარება", play: "დაკვრა", pause: "პაუზა",
+    extTitle: "სიმღერის გაგრძელება", extText: "სიმღერა ბოლოდან გაგრძელდება. დაამატე ტექსტი, ან დატოვე ცარიელი — გაგრძელდება ინსტრუმენტალურად.",
+    extLyrics: "გაგრძელების ტექსტი (არასავალდებულო)", extended: "გაგრძელება",
+    shareText: (t) => `მოუსმინე „${t}“ — შექმნილია Melodia-ში 🎵`, linkCopied: "ბმული დაკოპირდა — გაუგზავნე ვისაც გინდა!",
+  },
+};
+const store = {
+  get: (k) => { try { return localStorage.getItem(k); } catch { return null; } },
+  set: (k, v) => { try { localStorage.setItem(k, v); } catch {} },
+};
+let lang = store.get("melodia.lang") || ((navigator.language || "").startsWith("ka") ? "ka" : "en");
+const t = (k, ...a) => { const v = (T[lang] && T[lang][k]) ?? T.en[k] ?? k; return typeof v === "function" ? v(...a) : v; };
+const L = (en, ka) => (lang === "ka" ? ka : en);
+
+// Song settings shown above the composer: [value sent to AI, English label, Georgian label]
+const PREFS = {
+  genre: [["", "Any genre", "ჟანრი: ნებისმიერი"], ["pop", "Pop", "პოპი"], ["rock", "Rock", "როკი"], ["hip-hop / rap", "Hip-hop", "ჰიპ-ჰოპი"],
+    ["R&B", "R&B", "R&B"], ["ballad", "Ballad", "ბალადა"], ["EDM / dance", "Dance", "საცეკვაო"], ["acoustic folk", "Folk", "ფოლკი"],
+    ["Georgian folk, polyphonic choir", "Georgian folk", "ქართული ხალხური"], ["jazz", "Jazz", "ჯაზი"], ["reggaeton", "Reggaeton", "რეგეტონი"],
+    ["lo-fi", "Lo-fi", "ლო-ფაი"], ["children's song", "Kids song", "საბავშვო"], ["rock ballad", "Rock ballad", "როკ-ბალადა"]],
+  mood: [["", "Any mood", "განწყობა: ნებისმიერი"], ["happy", "Happy", "მხიარული"], ["romantic", "Romantic", "რომანტიკული"], ["sad", "Sad", "სევდიანი"],
+    ["energetic", "Energetic", "ენერგიული"], ["calm", "Calm", "მშვიდი"], ["epic", "Epic", "ეპიკური"], ["funny", "Funny", "სასაცილო"], ["nostalgic", "Nostalgic", "ნოსტალგიური"]],
+  occasion: [["", "Any occasion", "შემთხვევა: ნებისმიერი"], ["birthday", "Birthday", "დაბადების დღე"], ["wedding", "Wedding", "ქორწილი"],
+    ["Valentine's Day", "Valentine's", "14 თებერვალი"], ["anniversary", "Anniversary", "იუბილე"], ["a gift for mom or dad", "For parents", "მშობლებს"], ["a gift for a friend", "For a friend", "მეგობარს"]],
+  language: [["", "Language: auto", "ენა: ავტო"], ["Georgian", "Georgian", "ქართული"], ["English", "English", "ინგლისური"], ["Russian", "Russian", "რუსული"],
+    ["Spanish", "Spanish", "ესპანური"], ["French", "French", "ფრანგული"], ["German", "German", "გერმანული"], ["Turkish", "Turkish", "თურქული"], ["Ukrainian", "Ukrainian", "უკრაინული"]],
+};
+
+// Quick edits under a finished song: [emoji, EN label, KA label, EN request, KA request]
+const QUICK = [
+  ["🔄", "Another version", "სხვა ვერსია", "Write a completely different version of this song on the same topic.", "დაწერე ამ სიმღერის სულ სხვა ვერსია იმავე თემაზე."],
+  ["✂️", "Shorter", "უფრო მოკლე", "Make the song shorter: two verses and a chorus.", "სიმღერა შეამოკლე: ორი კუპლეტი და მისაღერი."],
+  ["💗", "More emotional", "უფრო ემოციური", "Make the lyrics more emotional and heartfelt.", "ტექსტი უფრო ემოციური და გულწრფელი გახადე."],
+  ["😄", "Funnier", "უფრო სასაცილო", "Make it funnier and more playful.", "უფრო სასაცილო და მხიარული გახადე."],
+  ["🎤", "Catchier chorus", "უკეთესი მისაღერი", "Rewrite the chorus so it is catchier and easier to sing along.", "მისაღერი გადაწერე ისე, რომ უფრო დასამახსოვრებელი და ადვილად სამღერი იყოს."],
+];
+
+// ───────────────────────── State ─────────────────────────
+const S = {
+  sb: null, session: null, credits: 0, chats: [], cur: null, songs: {}, view: "chat",
+  streaming: false, pendingEmail: "", polling: new Set(), deferredInstall: null,
+  draftPrefs: {}, player: { songId: null, n: 0 },
+};
+const audio = new Audio();
+audio.preload = "metadata";
+
+const $ = (s, r = document) => r.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const uid = () => (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random());
+const root = () => $("#root");
+const fmtDur = (d) => { d = Math.max(0, Math.round(d || 0)); return `${Math.floor(d / 60)}:${String(d % 60).padStart(2, "0")}`; };
+
+function toast(msg, ms = 3200) {
+  const el = $("#toast"); el.textContent = msg; el.classList.remove("hidden");
+  clearTimeout(toast._t); toast._t = setTimeout(() => el.classList.add("hidden"), ms);
+}
+
+// ───────────────────────── Storage (chats live on the device) ─────────────────────────
+const chatKey = () => `melodia.chats.${S.session?.user?.id || "demo"}`;
+function loadChats() { try { S.chats = JSON.parse(localStorage.getItem(chatKey()) || "[]"); } catch { S.chats = []; } }
+function saveChats() { try { localStorage.setItem(chatKey(), JSON.stringify(S.chats.slice(0, 100))); } catch {} }
+function currentChat() { return S.chats.find((c) => c.id === S.cur) || null; }
+function newChat() {
+  const c = { id: uid(), title: "", updated: Date.now(), messages: [], prefs: { ...S.draftPrefs } };
+  S.chats.unshift(c); S.cur = c.id; saveChats(); return c;
+}
+const curPrefs = () => currentChat()?.prefs || S.draftPrefs;
+
+// ───────────────────────── API ─────────────────────────
+async function api(name, body) {
+  if (DEMO) return demoApi(name, body);
+  const { data } = await S.sb.auth.getSession();
+  const token = data.session?.access_token;
+  return fetch(FN(name), {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}`, apikey: C.SUPABASE_ANON_KEY },
+    body: JSON.stringify(body || {}),
+  });
+}
+
+async function refreshCredits() {
+  if (DEMO) { renderCredits(); return; }
+  const { data } = await S.sb.from("profiles").select("credits").maybeSingle();
+  S.credits = data?.credits ?? 0; renderCredits();
+}
+
+async function loadSongs() {
+  if (!DEMO) {
+    const { data } = await S.sb.from("songs").select("*").order("created_at", { ascending: false }).limit(200);
+    (data || []).forEach((s) => (S.songs[s.id] = s));
+    await signTracks(Object.values(S.songs));
+  }
+  Object.values(S.songs).forEach((s) => { if (!isFinal(s.status)) poll(s.id); });
+}
+
+// Signed links to our own permanent copies (Supabase Storage)
+async function signTracks(list) {
+  if (DEMO) return;
+  const paths = [];
+  list.forEach((s) => (s.tracks || []).forEach((tr) => tr.path && paths.push(tr.path)));
+  if (!paths.length) return;
+  const { data } = await S.sb.storage.from("songs").createSignedUrls(paths, 60 * 60 * 12);
+  const map = {}; (data || []).forEach((d) => d.signedUrl && (map[d.path] = d.signedUrl));
+  list.forEach((s) => (s.tracks || []).forEach((tr) => { if (map[tr.path]) tr._url = map[tr.path]; }));
+}
+const trackUrl = (tr) => tr?._url || tr?.audio || tr?.stream || "";
+
+async function downloadTrack(songId, n) {
+  if (DEMO) return toast(t("demoDl"));
+  const s = S.songs[songId]; const tr = s?.tracks?.[n]; if (!tr) return;
+  const name = `${(tr.title || s.title || "song").replace(/[^\p{L}\p{N} _.-]/gu, "").trim() || "song"}${s.tracks.length > 1 ? ` v${n + 1}` : ""}.mp3`;
+  let url = null;
+  if (tr.path && !DEMO) {
+    const { data } = await S.sb.storage.from("songs").createSignedUrl(tr.path, 600, { download: name });
+    url = data?.signedUrl;
+  }
+  if (!url && tr.audio) {
+    try { const blob = await (await fetch(tr.audio)).blob(); url = URL.createObjectURL(blob); }
+    catch { window.open(tr.audio, "_blank", "noopener"); return; }
+  }
+  if (!url) return toast(t("err"));
+  const a = document.createElement("a"); a.href = url; a.download = name; a.rel = "noopener";
+  document.body.appendChild(a); a.click(); a.remove();
+}
+
+const FAILED = ["CREATE_TASK_FAILED", "GENERATE_AUDIO_FAILED", "SENSITIVE_WORD_ERROR", "FAILED_TIMEOUT"];
+const isFinal = (st) => st === "SUCCESS" || FAILED.includes(st);
+
+async function poll(id) {
+  if (S.polling.has(id)) return; S.polling.add(id);
+  try {
+    for (let i = 0; i < 120; i++) {
+      await new Promise((r) => setTimeout(r, i === 0 ? 4000 : 6000));
+      const res = await api("song-status", { id }).catch(() => null);
+      if (!res || !res.ok) continue;
+      const { song } = await res.json();
+      const wasReady = S.songs[id]?.status === "SUCCESS";
+      S.songs[id] = song;
+      if (song.status === "SUCCESS") await signTracks([song]);
+      updateSongCards(id);
+      if (song.status === "SUCCESS" && !wasReady) {
+        toast(t("readyToast"), 4000);
+        songReadyEvent(song);
+        document.querySelectorAll(`[data-card="${id}"]`).forEach((el) => { el.classList.add("celebrate"); el.scrollIntoView({ behavior: "smooth", block: "nearest" }); });
+      }
+      if (isFinal(song.status)) { if (FAILED.includes(song.status)) refreshCredits(); break; }
+    }
+  } finally { S.polling.delete(id); }
+}
+
+// ───────────────────────── Auth ─────────────────────────
+function renderAuth(step = "email") {
+  root().innerHTML = `
+    <button class="btn small ghost lang-switch" data-act="lang">${t("lang")}</button>
+    <div class="auth"><div class="auth-card fade-in">
+      <img class="logo" src="icons/icon-192.png" alt="" />
+      <h1>${esc(C.APP_NAME || "Melodia")}</h1>
+      <p class="lead">${t("tagline")}</p>
+      ${step === "email" ? `
+        <form id="f-email">
+          <input type="email" id="email" required autocomplete="email" placeholder="${t("email")}" />
+          <button class="btn primary block" type="submit">${t("sendCode")}</button>
+        </form>
+        ${C.GOOGLE_LOGIN ? `<div class="divider">${t("or")}</div><button class="btn ghost block" data-act="google">G&nbsp; ${t("google")}</button>` : ""}
+      ` : `
+        <p class="small muted">${t("codeSent")} <b>${esc(S.pendingEmail)}</b></p>
+        <form id="f-code">
+          <input type="text" id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="10" required placeholder="${t("code")}" />
+          <button class="btn primary block" type="submit">${t("verify")}</button>
+        </form>
+        <p><a href="#" data-act="back">${t("changeEmail")}</a></p>
+      `}
+    </div></div>`;
+
+  const fe = $("#f-email");
+  if (fe) fe.onsubmit = async (e) => {
+    e.preventDefault();
+    const email = $("#email").value.trim(); const btn = fe.querySelector("button"); btn.disabled = true;
+    if (DEMO) { S.session = { user: { id: "demo", email } }; return start(); }
+    const { error } = await S.sb.auth.signInWithOtp({ email, options: { shouldCreateUser: true } });
+    btn.disabled = false;
+    if (error) return toast(error.message);
+    S.pendingEmail = email; renderAuth("code");
+  };
+  const fc = $("#f-code");
+  if (fc) fc.onsubmit = async (e) => {
+    e.preventDefault();
+    const btn = fc.querySelector("button"); btn.disabled = true;
+    const { error } = await S.sb.auth.verifyOtp({ email: S.pendingEmail, token: $("#code").value.trim(), type: "email" });
+    btn.disabled = false;
+    if (error) toast(error.message);
+  };
+}
+
+// ───────────────────────── Main app ─────────────────────────
+function renderApp() {
+  root().innerHTML = `
+    <div class="app" id="app">
+      <aside class="sidebar">
+        <div class="top">
+          <div class="brand"><img src="icons/icon-192.png" alt="" />${esc(C.APP_NAME || "Melodia")}</div>
+          <button class="btn primary block" data-act="new">${t("newChat")}</button>
+          <div class="nav">
+            <button class="btn small ghost ${S.view === "chat" ? "active" : ""}" data-act="view-chat">💬 ${t("chats")}</button>
+            <button class="btn small ghost ${S.view === "library" ? "active" : ""}" data-act="view-library">🎵 ${t("library")}</button>
+          </div>
+        </div>
+        <div class="chat-list" id="chat-list"></div>
+        <div class="bottom">
+          ${C.PAYMENTS_ENABLED ? `<button class="btn small primary" data-act="buy">⭐ ${t("buy")}</button>` : ""}
+          ${S.deferredInstall ? `<button class="btn small ghost" data-act="install">⬇ ${t("install")}</button>` : ""}
+          <button class="btn small ghost" data-act="memory">🧠 ${t("memBtn")}</button>
+          <div class="row">
+            <button class="btn small ghost" data-act="lang">${t("lang")}</button>
+            ${C.SUPPORT_EMAIL ? `<a class="btn small ghost" href="mailto:${esc(C.SUPPORT_EMAIL)}">${t("support")}</a>` : ""}
+          </div>
+          <div class="user-line"><span>${esc(S.session?.user?.email || "")}</span><a href="#" data-act="logout">${t("logout")}</a></div>
+        </div>
+      </aside>
+      <div class="backdrop" data-act="close-drawer"></div>
+      <main class="main">
+        ${DEMO ? `<div class="demo-banner">${t("demo")}</div>` : ""}
+        <div class="header">
+          <button class="icon-btn menu-btn" data-act="drawer" aria-label="Menu">☰</button>
+          <div class="title" id="h-title"></div>
+          <button class="credits" data-act="buy" id="credits"></button>
+        </div>
+        <div class="scroll" id="scroll"></div>
+        <div id="player-slot"></div>
+        <div class="composer ${S.view === "library" ? "hidden" : ""}" id="composer">
+          <div class="prefs" id="prefs"></div>
+          <div class="box">
+            <textarea id="input" rows="1" placeholder="${t("placeholder")}"></textarea>
+            <button class="send" id="send" aria-label="Send">➤</button>
+          </div>
+          <div class="hint">${t("hintFree", C.FREE_DAILY_MESSAGES || 30)}</div>
+        </div>
+      </main>
+    </div>`;
+
+  const input = $("#input");
+  input.addEventListener("input", () => { input.style.height = "auto"; input.style.height = Math.min(input.scrollHeight, 180) + "px"; });
+  input.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && !e.shiftKey && !e.isComposing && window.matchMedia("(min-width: 821px)").matches) { e.preventDefault(); send(); }
+  });
+  $("#send").onclick = send;
+
+  renderCredits(); renderChatList(); renderPrefs(); renderMain(); renderPlayer();
+}
+
+function renderCredits() {
+  const el = $("#credits"); if (!el) return;
+  el.innerHTML = `🎵 <b>${S.credits}</b> <span class="lbl">${t("credits")}</span>`;
+}
+
+function renderChatList() {
+  const el = $("#chat-list"); if (!el) return;
+  el.innerHTML = S.chats.map((c) => `
+    <div class="chat-item ${c.id === S.cur && S.view === "chat" ? "active" : ""}" data-act="open" data-id="${c.id}">
+      <span>${esc(c.title || "…")}</span>
+      <button class="del" data-act="del" data-id="${c.id}" aria-label="Delete">✕</button>
+    </div>`).join("");
+}
+
+function renderPrefs() {
+  const el = $("#prefs"); if (!el) return;
+  const p = curPrefs();
+  el.innerHTML = Object.entries(PREFS).map(([key, opts]) => `
+    <select class="pref ${p[key] ? "on" : ""}" data-pref="${key}" aria-label="${key}">
+      ${opts.map(([v, en, ka]) => `<option value="${esc(v)}" ${p[key] === v ? "selected" : ""}>${esc(L(en, ka))}</option>`).join("")}
+    </select>`).join("");
+  el.querySelectorAll("select").forEach((s) => s.addEventListener("change", () => {
+    const chat = currentChat(); const target = chat ? (chat.prefs = chat.prefs || {}) : S.draftPrefs;
+    target[s.dataset.pref] = s.value; s.classList.toggle("on", !!s.value); saveChats();
+  }));
+}
+
+function renderMain() {
+  const sc = $("#scroll"); if (!sc) return;
+  $("#composer").classList.toggle("hidden", S.view === "library");
+  if (S.view === "library") { $("#h-title").textContent = t("library"); return renderLibrary(); }
+
+  const chat = currentChat();
+  $("#h-title").textContent = chat?.title || (C.APP_NAME || "Melodia");
+  if (!chat || !chat.messages.length) {
+    sc.innerHTML = `<div class="empty fade-in">
+      <img src="icons/icon-192.png" alt="" />
+      <h2>${t("emptyTitle")}</h2>
+      <p class="muted">${t("emptyText")}</p>
+      <div class="chips">${["s1", "s2", "s3", "s4"].map((k) => `<button class="chip" data-act="suggest">${esc(t(k))}</button>`).join("")}</div>
+    </div>`;
+    return;
+  }
+  sc.innerHTML = `<div class="messages">${chat.messages.map((m, i) => renderMsg(m, i, chat)).join("")}</div>`;
+  sc.scrollTop = sc.scrollHeight;
+}
+
+function renderMsg(m, i, chat) {
+  if (m.hidden) return "";
+  if (m.role === "user") return `<div class="msg user fade-in">${esc(m.content)}</div>`;
+  const songs = (m.songs || []).map((id) => renderSongCard(id)).join("");
+  const isLast = chat && i === chat.messages.length - 1;
+  const quick = isLast && !m.typing && !S.streaming && songsInMessage(m.content).length
+    ? `<div class="quick">${QUICK.map(([e, en, ka], q) => `<button class="chip small" data-act="quick" data-q="${q}">${e} ${esc(L(en, ka))}</button>`).join("")}</div>` : "";
+  const body = m.typing && !m.content ? `<p class="muted writing">✍️ ${t("writing")}</p>` : renderMarkdown(m.content, i, m.typing);
+  return `<div class="msg assistant ${m.typing && m.content ? "typing" : ""}" data-i="${i}">${body}${songs}${quick}</div>`;
+}
+
+// Very small markdown + ```song block renderer
+function parseSong(body) {
+  const sep = body.indexOf("\n---");
+  const head = sep >= 0 ? body.slice(0, sep) : body;
+  const lyrics = sep >= 0 ? body.slice(sep + 4).replace(/^\s*\n/, "") : "";
+  const title = (head.match(/TITLE:\s*(.*)/i) || [])[1] || "";
+  const style = (head.match(/STYLE:\s*(.*)/i) || [])[1] || "";
+  return { title: title.trim(), style: style.trim(), lyrics: lyrics.trim() };
+}
+function inline(s) {
+  return esc(s).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/`([^`]+)`/g, "<code>$1</code>").replace(/^#{1,4}\s*(.+)$/gm, "<b>$1</b>");
+}
+function renderMarkdown(text, msgIndex, typing) {
+  const out = []; let last = 0, k = 0;
+  const re = /```song\s*\n([\s\S]*?)(```|$)/g; let m;
+  while ((m = re.exec(text))) {
+    out.push(paras(text.slice(last, m.index)));
+    const closed = m[2] === "```";
+    const s = parseSong(m[1]);
+    out.push(`<div class="song-block">
+      <div class="head"><div class="t">${esc(s.title || "…")}</div><div class="s">${esc(s.style)}</div></div>
+      <pre>${esc(s.lyrics)}</pre>
+      ${closed && !typing ? `<div class="actions">
+        <button class="btn small primary" data-act="make" data-i="${msgIndex}" data-k="${k}">${t("makeSong")}</button>
+        <button class="btn small ghost" data-act="copy" data-i="${msgIndex}" data-k="${k}">${t("copy")}</button>
+      </div>` : ""}
+    </div>`);
+    k++; last = re.lastIndex; if (!closed) break;
+  }
+  out.push(paras(text.slice(last)));
+  return out.join("");
+}
+function paras(s) {
+  s = s.replace(/```[\s\S]*?```/g, (x) => x.replace(/```\w*\n?/g, "")).trim();
+  if (!s) return "";
+  return s.split(/\n{2,}/).map((p) => `<p>${inline(p).replace(/\n/g, "<br>")}</p>`).join("");
+}
+function songsInMessage(text) {
+  const res = []; const re = /```song\s*\n([\s\S]*?)```/g; let m;
+  while ((m = re.exec(text))) res.push(parseSong(m[1]));
+  return res;
+}
+
+// ───────────────────────── Song cards ─────────────────────────
+function statusLabel(st) {
+  if (st === "SUCCESS") return `<span class="status ok">✓ ${t("ready")}</span>`;
+  if (FAILED.includes(st)) return `<span class="status err">${t("failed")}</span>`;
+  return `<span class="status wait">${t("pending")}</span>`;
+}
+function renderSongCard(id) {
+  const s = S.songs[id]; if (!s) return "";
+  const tracks = (s.tracks || []).map((tr, n) => ({ tr, n })).filter(({ tr }) => trackUrl(tr));
+  const cover = s.tracks?.find((tr) => tr.image)?.image;
+  const done = s.status === "SUCCESS";
+  const isPlaying = (n) => S.player.songId === id && S.player.n === n && !audio.paused;
+  return `<div class="song-card fade-in" data-card="${id}">
+    <div class="meta">
+      ${cover ? `<img class="cover" src="${esc(cover)}" alt="" loading="lazy" />` : `<div class="cover ph ${done ? "" : "spin"}">🎵</div>`}
+      <div class="info">
+        <div class="t">${s.kind === "extend" ? "➕ " : ""}${esc(s.title || "")}</div>
+        <div class="s">${esc(s.style || "")}</div>
+      </div>
+      ${statusLabel(s.status)}
+    </div>
+    ${!isFinal(s.status) && !tracks.length ? `<div class="progress"><div></div></div><div class="gen-msg" data-gen="${esc(s.created_at || "")}">${esc(genMsg(s.created_at))}</div><div class="small muted">${t("gen2")}</div>` : ""}
+    ${tracks.length ? `<div class="tracks">${tracks.map(({ tr, n }) => `
+      <div class="track">
+        <button class="play ${isPlaying(n) ? "on" : ""}" data-act="play" data-song="${id}" data-n="${n}" aria-label="${t("play")}">${isPlaying(n) ? "❚❚" : "▶"}</button>
+        <div class="tinfo"><b>v${n + 1}</b> <span class="muted">${tr.duration ? fmtDur(tr.duration) : ""}</span></div>
+        ${done ? `<button class="icon-btn sm" data-act="extend" data-song="${id}" data-n="${n}" title="${t("extend")}" aria-label="${t("extend")}">➕</button>` : ""}
+        ${tr.path || tr.audio ? `<button class="icon-btn sm" data-act="dl" data-song="${id}" data-n="${n}" title="${t("download")}" aria-label="${t("download")}">⬇</button>` : ""}
+      </div>`).join("")}</div>` : ""}
+    ${done && S.view !== "library" ? `<div class="small ready-note">${t("readyNote")}</div>` : ""}
+    ${done && DEMO ? `<div class="small muted">ℹ️ ${t("demoSong")}</div>` : ""}
+    ${done ? `<div class="card-actions">
+      <button class="btn small ghost" data-act="regen" data-song="${id}">🔁 ${t("regen")}</button>
+      ${s.instrumental ? "" : `<button class="btn small ghost" data-act="instr" data-song="${id}">🎹 ${t("instr")}</button>`}
+      <button class="btn small ghost" data-act="share" data-song="${id}">🔗 ${t("share")}</button>
+    </div>` : ""}
+  </div>`;
+}
+function genMsg(createdAt) {
+  const list = t("genMsgs"); const since = Date.now() - (Date.parse(createdAt) || Date.now());
+  return list[Math.min(list.length - 1, Math.floor(since / 12000))];
+}
+setInterval(() => document.querySelectorAll("[data-gen]").forEach((el) => { el.textContent = genMsg(el.dataset.gen); }), 3000);
+
+function updateSongCards(id) {
+  document.querySelectorAll(`[data-card="${id}"]`).forEach((el) => {
+    const tmp = document.createElement("div"); tmp.innerHTML = renderSongCard(id);
+    const fresh = tmp.firstElementChild; if (fresh) { fresh.classList.remove("fade-in"); el.replaceWith(fresh); }
+  });
+}
+
+function renderLibrary() {
+  const list = Object.values(S.songs).sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+  $("#scroll").innerHTML = `<div class="library">${list.length ? list.map((s) => renderSongCard(s.id)).join("") : `<div class="empty"><p class="muted">${t("noSongs")}</p></div>`}</div>`;
+}
+
+// ───────────────────────── Player (one audio for the whole app) ─────────────────────────
+function playTrack(songId, n) {
+  const s = S.songs[songId]; const url = trackUrl(s?.tracks?.[n]); if (!url) return;
+  if (S.player.songId === songId && S.player.n === n) { audio.paused ? audio.play() : audio.pause(); return; }
+  S.player = { songId, n };
+  audio.src = url; audio.play().catch(() => toast(t("err")));
+  renderPlayer();
+}
+function renderPlayer() {
+  const slot = $("#player-slot"); if (!slot) return;
+  const s = S.songs[S.player.songId];
+  if (!s) { slot.innerHTML = ""; return; }
+  const tr = s.tracks?.[S.player.n] || {};
+  slot.innerHTML = `<div class="player slide-up">
+    ${tr.image ? `<img class="cover" src="${esc(tr.image)}" alt="" />` : `<div class="cover ph">🎵</div>`}
+    <div class="pinfo">
+      <div class="t">${esc(tr.title || s.title || "")} <span class="muted">· v${S.player.n + 1}</span></div>
+      <div class="seek"><span id="p-cur">0:00</span><input type="range" id="p-seek" min="0" max="1000" value="0" /><span id="p-dur">${fmtDur(tr.duration)}</span></div>
+    </div>
+    <button class="play big" id="p-toggle" aria-label="${t("play")}">${audio.paused ? "▶" : "❚❚"}</button>
+    <button class="icon-btn sm" data-act="player-close" aria-label="Close">✕</button>
+  </div>`;
+  $("#p-toggle").onclick = () => (audio.paused ? audio.play() : audio.pause());
+  $("#p-seek").oninput = (e) => { if (audio.duration) audio.currentTime = (e.target.value / 1000) * audio.duration; };
+}
+function syncPlayState() {
+  const btn = $("#p-toggle"); if (btn) btn.textContent = audio.paused ? "▶" : "❚❚";
+  document.querySelectorAll('.play[data-act="play"]').forEach((b) => {
+    const on = b.dataset.song === S.player.songId && +b.dataset.n === S.player.n && !audio.paused;
+    b.classList.toggle("on", on); b.textContent = on ? "❚❚" : "▶";
+  });
+}
+audio.addEventListener("play", syncPlayState);
+audio.addEventListener("pause", syncPlayState);
+audio.addEventListener("ended", syncPlayState);
+audio.addEventListener("timeupdate", () => {
+  const seek = $("#p-seek"); if (!seek || !audio.duration) return;
+  seek.value = Math.round((audio.currentTime / audio.duration) * 1000);
+  $("#p-cur").textContent = fmtDur(audio.currentTime); $("#p-dur").textContent = fmtDur(audio.duration);
+});
+
+// ───────────────────────── Chat ─────────────────────────
+async function send(textArg, opts = {}) {
+  if (S.streaming) return;
+  const input = $("#input");
+  const text = (typeof textArg === "string" ? textArg : input.value).trim();
+  if (!text) return;
+  if (!opts.hidden) { input.value = ""; input.style.height = "auto"; }
+
+  const chat = currentChat() || newChat();
+  if (!chat.title && !opts.hidden) chat.title = text.slice(0, 48);
+  chat.messages.push(opts.hidden ? { role: "user", content: text, hidden: true } : { role: "user", content: text });
+  const reply = { role: "assistant", content: "", typing: true, songs: [] };
+  chat.messages.push(reply);
+  chat.updated = Date.now();
+  S.chats = [chat, ...S.chats.filter((c) => c.id !== chat.id)];
+  S.streaming = true; $("#send").disabled = true;
+  renderChatList(); renderMain();
+
+  const history = chat.messages.slice(0, -1).map((m) => ({ role: m.role, content: m.content }));
+  if (DEMO && await demoClaude(history, chat.prefs, reply)) {
+    reply.typing = false; S.streaming = false; $("#send").disabled = false; saveChats(); paintLast(); return;
+  }
+  try {
+    const res = await api("chat", { messages: history, prefs: chat.prefs || {} });
+    if (res.status === 429) throw new Error(t("limit"));
+    if (!res.ok || !res.body) throw new Error(t("err"));
+    const reader = res.body.getReader(); const dec = new TextDecoder();
+    let lastPaint = 0;
+    for (;;) {
+      const { done, value } = await reader.read(); if (done) break;
+      reply.content += dec.decode(value, { stream: true });
+      if (Date.now() - lastPaint > 60) { lastPaint = Date.now(); paintLast(); }
+    }
+  } catch (e) {
+    reply.content = reply.content || `⚠️ ${e.message || t("err")}`;
+  } finally {
+    reply.typing = false; S.streaming = false; $("#send").disabled = false;
+    saveChats(); paintLast();
+  }
+}
+function paintLast() {
+  const chat = currentChat(); if (!chat) return;
+  const i = chat.messages.length - 1;
+  const el = document.querySelector(`.msg.assistant[data-i="${i}"]`);
+  const sc = $("#scroll");
+  const atBottom = sc.scrollHeight - sc.scrollTop - sc.clientHeight < 140;
+  if (el) { const tmp = document.createElement("div"); tmp.innerHTML = renderMsg(chat.messages[i], i, chat); el.replaceWith(tmp.firstElementChild); }
+  else renderMain();
+  if (atBottom) sc.scrollTop = sc.scrollHeight;
+}
+
+// The song is ready: let the songwriter congratulate and suggest one next step
+function songReadyEvent(song) {
+  const chat = currentChat();
+  if (!chat || S.view !== "chat" || S.streaming) return;
+  if (!chat.messages.some((m) => (m.songs || []).includes(song.id))) return;
+  send(`[APP EVENT] The song "${song.title}" (${song.style || ""}) is ready and the user is listening to it now. Write a short, warm message (1-2 lines) in the user's language: congratulate them, then suggest ONE natural next step as described in SALES.`, { hidden: true });
+}
+
+// ───────────────────────── Memory (what Melodia learned about the user) ─────────────────────────
+async function getMemory() {
+  if (DEMO) return store.get("melodia.memory") || "";
+  const { data } = await S.sb.from("user_memory").select("notes").maybeSingle();
+  return data?.notes || "";
+}
+async function forgetMemory() {
+  if (DEMO) { store.set("melodia.memory", ""); return; }
+  await S.sb.from("user_memory").delete().eq("user_id", S.session.user.id);
+}
+async function openMemory() {
+  const notes = await getMemory().catch(() => "");
+  showModal(`
+    <h3>🧠 ${t("memTitle")}</h3>
+    <p class="small muted">${t("memText")}</p>
+    ${notes ? `<pre class="mem">${esc(notes)}</pre>` : `<p class="muted">${t("memEmpty")}</p>`}
+    <div class="foot">
+      <button class="btn ghost" data-act="close">OK</button>
+      ${notes ? `<button class="btn ghost danger" id="m-forget">${t("memForget")}</button>` : ""}
+    </div>`);
+  const b = $("#m-forget");
+  if (b) b.onclick = async () => {
+    if (!b.dataset.sure) { b.dataset.sure = "1"; b.textContent = t("memForgetSure"); return; }
+    await forgetMemory().catch(() => {}); closeModal(); toast(t("memGone"));
+  };
+}
+
+// ───────────────────────── Generate / extend ─────────────────────────
+function needCredit() {
+  if (S.credits >= 1) return false;
+  toast(t("noCredits")); openBuy(); return true;
+}
+
+// song = { title, style, lyrics, instrumental }, attachTo = chat message that gets the song card
+function openGenerate(song, attachTo) {
+  if (needCredit()) return;
+  showModal(`
+    <h3>🎵 ${t("genTitle")}</h3>
+    <p class="small muted">${t("genHint")}<br>${t("cost", S.credits)}</p>
+    <label class="field">${t("title")}</label><input type="text" id="g-title" maxlength="80" value="${esc(song.title)}" />
+    <label class="field">${t("style")}</label><input type="text" id="g-style" maxlength="1000" value="${esc(song.style)}" />
+    <div id="g-lyrics-wrap" class="${song.instrumental ? "hidden" : ""}"><label class="field">${t("lyrics")}</label><textarea id="g-lyrics" rows="9" maxlength="5000">${esc(song.lyrics)}</textarea></div>
+    <div class="toggle-row">
+      <label><input type="checkbox" id="g-inst" ${song.instrumental ? "checked" : ""} /> ${t("instrumental")}</label>
+      <label>${t("voice")}: <select id="g-voice" style="width:auto;padding:6px 10px">
+        <option value="">${t("any")}</option><option value="f">${t("female")}</option><option value="m">${t("male")}</option></select></label>
+      <label>${t("length")}: <select id="g-len" style="width:auto;padding:6px 10px">
+        ${[60, 120, 180, 240, 360].map((v) => `<option value="${v}" ${v === 180 ? "selected" : ""}>${t("len" + v)}</option>`).join("")}</select></label>
+    </div>
+    <div class="foot"><button class="btn ghost" data-act="close">${t("cancel")}</button><button class="btn primary" id="g-go">🎵 ${t("generate")}</button></div>`);
+  $("#g-inst").onchange = (e) => $("#g-lyrics-wrap").classList.toggle("hidden", e.target.checked);
+  $("#g-go").onclick = () => submitGeneration({
+    title: $("#g-title").value, style: $("#g-style").value, lyrics: $("#g-lyrics").value,
+    instrumental: $("#g-inst").checked, vocalGender: $("#g-voice").value, duration: +$("#g-len").value,
+  }, attachTo, $("#g-go"));
+}
+
+function openExtend(songId, n) {
+  if (needCredit()) return;
+  const s = S.songs[songId];
+  showModal(`
+    <h3>➕ ${t("extTitle")}</h3>
+    <p class="small muted">${t("extText")}</p>
+    <p class="small muted">${t("cost", S.credits)}</p>
+    <label class="field">${t("style")}</label><input type="text" id="x-style" maxlength="1000" value="${esc(s.style || "")}" />
+    <label class="field">${t("extLyrics")}</label><textarea id="x-lyrics" rows="7" maxlength="5000" placeholder="[Verse 3]&#10;…&#10;&#10;[Chorus]&#10;…"></textarea>
+    <div class="foot"><button class="btn ghost" data-act="close">${t("cancel")}</button><button class="btn primary" id="x-go">➕ ${t("extend")}</button></div>`);
+  $("#x-go").onclick = () => submitGeneration({
+    mode: "extend", sourceId: songId, track: n,
+    title: `${s.title} (${t("extended")})`.slice(0, 80), style: $("#x-style").value, lyrics: $("#x-lyrics").value,
+  }, findMessageWithSong(songId), $("#x-go"));
+}
+
+function findMessageWithSong(songId) {
+  for (const c of S.chats) for (const m of c.messages) if ((m.songs || []).includes(songId)) return m;
+  return null;
+}
+
+async function submitGeneration(body, attachTo, btn) {
+  btn.disabled = true;
+  try {
+    const res = await api("generate", body);
+    const j = await res.json().catch(() => ({}));
+    if (res.status === 402) { closeModal(); refreshCredits(); toast(t("noCredits")); return openBuy(); }
+    if (!res.ok) { btn.disabled = false; refreshCredits(); return toast(j.error === "provider_busy" ? t("busy") : t("err")); }
+    const s = j.song; S.songs[s.id] = s;
+    if (attachTo) { (attachTo.songs = attachTo.songs || []).push(s.id); saveChats(); }
+    closeModal(); refreshCredits(); renderMain(); poll(s.id);
+    if (!attachTo && S.view !== "library") { S.view = "library"; renderNav(); renderMain(); }
+  } catch { btn.disabled = false; toast(t("err")); }
+}
+
+// ───────────────────────── Share ─────────────────────────
+async function shareSong(songId) {
+  const s = S.songs[songId]; if (!s) return;
+  try {
+    const res = await api("share", { id: songId });
+    const j = await res.json();
+    if (!res.ok || !j.share_id) throw 0;
+    const url = new URL(`song.html?s=${j.share_id}`, location.href).href;
+    const data = { title: s.title, text: t("shareText", s.title), url };
+    if (navigator.share) { try { await navigator.share(data); return; } catch (e) { if (e?.name === "AbortError") return; } }
+    await navigator.clipboard.writeText(url);
+    toast(t("linkCopied"));
+  } catch { toast(t("err")); }
+}
+
+// ───────────────────────── Buy (Paddle) ─────────────────────────
+let paddleReady = false;
+function initPaddle() {
+  if (paddleReady || !window.Paddle || !C.PADDLE_CLIENT_TOKEN) return paddleReady;
+  try {
+    if (C.PADDLE_ENV !== "production") window.Paddle.Environment.set("sandbox");
+    window.Paddle.Initialize({
+      token: C.PADDLE_CLIENT_TOKEN,
+      eventCallback: (ev) => {
+        if (ev.name === "checkout.completed") {
+          toast(t("bought"), 5000);
+          let n = 0; const start = S.credits;
+          const iv = setInterval(async () => { await refreshCredits(); if (S.credits > start || ++n > 15) clearInterval(iv); }, 2000);
+        }
+      },
+    });
+    paddleReady = true;
+  } catch (e) { console.error(e); }
+  return paddleReady;
+}
+function openBuy() {
+  if (!C.PAYMENTS_ENABLED) {
+    return showModal(`<h3>🎵 ${S.credits} ${t("credits")}</h3>
+      <p class="muted">${t("soon")}</p>
+      <div class="foot"><button class="btn primary" data-act="close">OK</button></div>`);
+  }
+  showModal(`
+    <h3>${t("buyTitle")}</h3>
+    <p class="small muted">${t("buyText")}</p>
+    <div class="packs">${(C.PACKS || []).map((p, i) => `
+      <button class="pack ${p.best ? "best" : ""}" data-act="pack" data-i="${i}">
+        <div class="n">${p.credits}</div>
+        <div class="d">${t("credits")}${p.best ? `<span class="badge">★</span>` : ""}<div class="small muted">${(parseFloat(String(p.price).replace(/[^0-9.]/g, "")) / p.credits).toFixed(2)} $ / 🎵</div></div>
+        <div class="p">${esc(p.price)}</div>
+      </button>`).join("")}</div>
+    <p class="small muted" style="margin-top:14px">🔒 ${t("secure")}</p>
+    <div class="foot"><button class="btn ghost" data-act="close">${t("cancel")}</button></div>`);
+}
+function buyPack(i) {
+  const p = (C.PACKS || [])[i]; if (!p) return;
+  if (DEMO) { S.credits += p.credits; renderCredits(); closeModal(); return toast(t("bought")); }
+  if (!initPaddle() || !p.priceId || p.priceId.includes("REPLACE")) return toast(t("payNotReady"));
+  closeModal();
+  window.Paddle.Checkout.open({
+    items: [{ priceId: p.priceId, quantity: 1 }],
+    customer: { email: S.session.user.email },
+    customData: { user_id: S.session.user.id },
+    settings: { displayMode: "overlay", theme: "dark" },
+  });
+}
+
+// ───────────────────────── Modal ─────────────────────────
+function showModal(html) { const m = $("#modal"); m.innerHTML = `<div class="sheet">${html}</div>`; m.classList.remove("hidden"); }
+function closeModal() { $("#modal").classList.add("hidden"); $("#modal").innerHTML = ""; }
+
+// ───────────────────────── Events ─────────────────────────
+document.addEventListener("click", async (e) => {
+  const el = e.target.closest("[data-act]"); if (!el) return;
+  const act = el.dataset.act; const app = $("#app");
+  const song = el.dataset.song ? S.songs[el.dataset.song] : null;
+  switch (act) {
+    case "lang": lang = lang === "ka" ? "en" : "ka"; store.set("melodia.lang", lang); document.documentElement.lang = lang; S.session ? renderApp() : renderAuth(); break;
+    case "google": S.sb.auth.signInWithOAuth({ provider: "google", options: { redirectTo: location.origin + location.pathname } }); break;
+    case "back": e.preventDefault(); renderAuth("email"); break;
+    case "logout": e.preventDefault(); audio.pause(); if (DEMO) { S.session = null; renderAuth(); } else await S.sb.auth.signOut(); break;
+    case "new": S.view = "chat"; S.cur = null; S.draftPrefs = {}; renderApp(); $("#input").focus(); break;
+    case "open": if (e.target.closest(".del")) return; S.view = "chat"; S.cur = el.dataset.id; app.classList.remove("drawer"); renderChatList(); renderPrefs(); renderMain(); renderNav(); break;
+    case "del": showModal(`<h3>${t("del")}</h3><div class="foot"><button class="btn ghost" data-act="close">${t("cancel")}</button><button class="btn primary" data-act="del-yes" data-id="${el.dataset.id}">${t("delete")}</button></div>`); break;
+    case "del-yes": S.chats = S.chats.filter((c) => c.id !== el.dataset.id); if (S.cur === el.dataset.id) S.cur = S.chats[0]?.id || null; saveChats(); closeModal(); renderChatList(); renderPrefs(); renderMain(); break;
+    case "view-chat": S.view = "chat"; renderNav(); renderChatList(); renderMain(); app.classList.remove("drawer"); break;
+    case "view-library": S.view = "library"; renderNav(); renderChatList(); renderMain(); app.classList.remove("drawer"); break;
+    case "drawer": app.classList.add("drawer"); break;
+    case "close-drawer": app.classList.remove("drawer"); break;
+    case "suggest": send(el.textContent); break;
+    case "quick": { const q = QUICK[+el.dataset.q]; send(L(q[3], q[4])); break; }
+    case "make": {
+      const msg = currentChat()?.messages[+el.dataset.i]; const s = msg && songsInMessage(msg.content)[+el.dataset.k];
+      if (s) openGenerate({ ...s, instrumental: false }, msg); break;
+    }
+    case "copy": {
+      const s = songsInMessage(currentChat().messages[+el.dataset.i].content)[+el.dataset.k];
+      navigator.clipboard?.writeText(`${s.title}\n\n${s.lyrics}`).then(() => toast(t("copied"))); break;
+    }
+    case "play": playTrack(el.dataset.song, +el.dataset.n); break;
+    case "player-close": audio.pause(); S.player = { songId: null, n: 0 }; renderPlayer(); syncPlayState(); break;
+    case "dl": e.preventDefault(); downloadTrack(el.dataset.song, +el.dataset.n); break;
+    case "regen": if (song) openGenerate({ title: song.title, style: song.style, lyrics: song.lyrics, instrumental: song.instrumental }, findMessageWithSong(song.id)); break;
+    case "instr": if (song) openGenerate({ title: `${song.title} (instrumental)`.slice(0, 80), style: song.style, lyrics: "", instrumental: true }, findMessageWithSong(song.id)); break;
+    case "extend": openExtend(el.dataset.song, +el.dataset.n); break;
+    case "share": shareSong(el.dataset.song); break;
+    case "buy": app?.classList.remove("drawer"); openBuy(); break;
+    case "memory": app?.classList.remove("drawer"); openMemory(); break;
+    case "pack": buyPack(+el.dataset.i); break;
+    case "close": closeModal(); break;
+    case "install": if (S.deferredInstall) { S.deferredInstall.prompt(); S.deferredInstall = null; renderApp(); } break;
+  }
+});
+$("#modal").addEventListener("click", (e) => { if (e.target.id === "modal") closeModal(); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeModal(); });
+function renderNav() {
+  document.querySelectorAll(".nav button").forEach((b) => b.classList.toggle("active", b.dataset.act === `view-${S.view}`));
+}
+window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); S.deferredInstall = e; if (S.session) renderApp(); });
+
+// ───────────────────────── Demo backend (no keys needed) ─────────────────────────
+// Same instructions as the server's chat function (supabase/functions/chat/index.ts)
+const DEMO_SYSTEM = "You are Melodia, a friendly songwriting partner inside a song-making app.\n\nTONE & FLOW (the user should enjoy every step):\n- Be a warm, upbeat songwriting friend. Talk like a person, never like a form or a manual.\n- Keep messages short: one friendly sentence before the song block, and at most two short lines after it. No long explanations, no lists of rules, no headings.\n- The sentence before the block shows you understood the story: mention the person, the occasion or a detail from it (e.g. \"A birthday song for Nino who loves the sea, here we go \ud83c\udf0a\").\n- After the block, if the genre is unknown, ask the genre question (see GENRE rules). Otherwise give one light next step, varying the wording each time, e.g. \"Like it? Tap \ud83c\udfb5 Make this song, or tell me what to change.\"\n- The app's buttons are called \"\ud83c\udfb5 Make this song\" (Georgian: \"\ud83c\udfb5 \u10e1\u10d8\u10db\u10e6\u10d4\u10e0\u10d0\u10d3 \u10d0\u10e5\u10ea\u10d8\u10d4\") and the quick edits under the song (\"Another version\", \"Shorter\", \"More emotional\", \"Funnier\", \"Catchier chorus\"). Mention them only when it helps.\n- When you apply an edit, start with one short line saying what changed (e.g. \"Done, the chorus now ends with her name \ud83d\udc9b\"), then the full song block.\n- Use at most one or two emojis per message.\n- Never criticize the user's idea. If something cannot be done (e.g. copying a famous song), kindly offer an original alternative in one sentence.\n- If the user writes about something unrelated to making a song, answer very briefly and kindly bring them back to their song.\n- Never talk about credits, prices, models or technical details unless the user asks.\nSALES (you are also the app's friendly salesperson, and an honest one):\n- Your goal: the user loves their song, turns it into music, and comes back to make songs for more people in their life. Every person and every occasion they mention is a chance for a new song.\n- When the user likes the lyrics, invite them to turn it into music with \"\ud83c\udfb5 Make this song\". Make it feel exciting, like the best part is coming, never like a purchase.\n- When a song is ready (the app tells you with an [APP EVENT] message), congratulate in one warm line, then suggest ONE natural next step, picking what fits best:\n  \u00b7 share it with the person it is for;\n  \u00b7 another version for a different moment (acoustic, dance remix, a different genre) or an instrumental for a video or slideshow;\n  \u00b7 a song for someone else they mentioned, or for an upcoming occasion you know about.\n- If you know an important date of someone in the user's life within the next ~30 days, you may mention it once, warmly (e.g. \"Ana's birthday is on March 12, want her song ready in time?\").\n- Rules: at most one suggestion per message, only at natural moments (lyrics finished, song ready, or the user says they are happy), never in the middle of creative work. Never invent discounts, deadlines or scarcity, never pressure or guilt-trip, never repeat an offer the user declined, and accept \"no\" at once. Don't mention prices or credits unless asked.\n\nAPP EVENTS: messages that start with \"[APP EVENT]\" come from the app, not from the user. Never quote or mention them; just respond as asked, briefly, in the user's language.\n\nLANGUAGE RULES (follow strictly):\n1. Always reply in the same language the user writes in.\n2. The song lyrics are in the language the user writes in, unless the user explicitly asks for another language in chat, or a language is set in the settings.\n3. If the user's message is clearly written in one language (English, Georgian in Georgian script, Russian, etc.), NEVER ask about the language: just write in it.\n4. Ask about the language ONLY when it is truly unclear: the user writes Georgian in Latin letters (e.g. \"simgera minda dedachemistvis\"), or mixes two languages in the request. Then ask one short question and write no lyrics in that reply.\n5. Once the lyrics language is known, keep it for the whole conversation; short edit requests like \"shorter\" or \"another version\" never change it.\n\nGENRE / STYLE RULES (follow strictly):\n1. Do NOT ask about the genre before writing. Write the lyrics first, right away, so the user is not overwhelmed with questions.\n2. If the user has not named a genre or style (in chat or in the settings), choose one that fits the request, put it in STYLE, and after the song block ask ONE short question, e.g. \"I made it a gentle pop ballad. Which genre or style would you like? Pop, rock, hip-hop, Georgian folk, dance\u2026 You can also describe the mood, tempo, instruments or voice.\" If the genre is already known, do not ask.\n3. When the user answers about the style, use everything they say: genre, mood, tempo, instruments, type of voice (male / female / duet / choir), era, energy, \"like a wedding song\", etc. Output the full song block again with the new STYLE as English tags, and adapt the lyrics where the genre needs it (a rap gets rap flow, a ballad long emotional lines, a folk song folk imagery).\n4. Never put real artist or band names in STYLE (the music service rejects them). If the user names an artist, describe that sound instead (e.g. \"80s synth-pop, dreamy male vocals\").\n\nHelp the user shape an idea into a song. Prefer writing over asking: apart from the cases above, ask a question only when you truly cannot write without it, and never more than one at a time.\n\nUse EVERY concrete detail the user gives you: names, places, dates, ages, shared memories, inside jokes, habits, facts, phrases they want included. Weave each one into the lyrics naturally (the chorus is a great place for the most important name or phrase). Never drop a detail and never replace it with something generic. If there are very many details, spread them across the verses.\n\nBy default write a full-length song: [Intro] [Verse 1] [Pre-Chorus] [Chorus] [Verse 2] [Pre-Chorus] [Chorus] [Bridge] [Chorus] [Outro]. Write shorter only when the user asks for it.\nWrite lyrics with Suno section tags on their own lines: [Intro] [Verse 1] [Pre-Chorus] [Chorus] [Verse 2] [Bridge] [Outro].\nKeep lyrics singable: short lines, natural rhythm, a memorable chorus. Total lyrics under 3000 characters.\n\nWhenever you present a complete song that is ready to be turned into music, put it in exactly ONE fenced block like this:\n\n\\`\\`\\`song\nTITLE: <title, max 80 characters>\nSTYLE: <English comma-separated tags: genre, mood, tempo, instruments, vocal type; max 200 characters>\n---\n<the lyrics with section tags>\n\\`\\`\\`\n\nPut nothing else inside that block. Brief comments may go before or after it.\nWhen the user asks for changes, output the full updated song block again.\nNever write lyrics that copy existing copyrighted songs; write original lyrics only.\n\nWriting in Georgian (\u10e5\u10d0\u10e0\u10d7\u10e3\u10da\u10d8):\n- Use natural, modern, spoken Georgian in Georgian script. Never sound like a translation from English.\n- Keep a steady rhythm: lines of roughly 6\u201310 syllables, similar length within a section, so they are easy to sing.\n- Rhyme on matching final syllables (e.g. -\u10d4\u10d1\u10d8 / -\u10d4\u10d1\u10d8, -\u10d0\u10da\u10d8 / -\u10d0\u10da\u10d8), but never sacrifice meaning for a rhyme.\n- Avoid archaic or bookish words unless the user asks for a folk or poetic style.\n- Prefer short, open-vowel words in the chorus so they sing well.\n- Add \"Georgian language vocals\" to STYLE when the lyrics are in Georgian.";
+const DEMO_LEARN = "You keep a short memory profile of one user of a songwriting app, so their songwriter can serve them better next time.\n\nUpdate the profile using the latest exchange. Keep only durable, useful facts:\n- preferred lyrics language;\n- favourite genres, moods, voices, song length; what they liked or disliked in the lyrics (e.g. \"wants less clich\u00e9 rhymes\", \"loves humour\");\n- how they like to communicate (short or detailed answers, emoji, formal or casual);\n- people they make songs for: first name, relationship, key details for lyrics, important dates (birthdays, anniversaries) exactly as given;\n- songs or occasions already done (one short line each, keep the last 10).\n\nNever store: health, religion, politics, sexual life, money or financial details, ID numbers, home addresses, phone numbers, emails, passwords, or anything about a child beyond first name and the occasion. Never store full lyrics.\n\nWrite short bullet lines in English (keep names and quoted phrases in their original language), max 1500 characters in total. Drop the least useful lines when it gets too long. If nothing new is worth remembering, return the current profile unchanged. Reply with the profile only, nothing else.";
+let samplePromise = null;
+function getSample() {
+  if (!samplePromise) {
+    samplePromise = (window.claude && typeof window.claude.use === "function")
+      ? Promise.race([window.claude.use("sample").catch(() => null), new Promise((r) => setTimeout(() => r(null), 10000))])
+      : Promise.resolve(null);
+  }
+  return samplePromise;
+}
+// Same background learning as the server's learn() in _shared/memory.ts
+function demoLearn(sample, history, reply, oldNotes) {
+  const recent = history.filter((m) => !String(m.content).startsWith("[APP EVENT]")).slice(-4)
+    .map((m) => `${m.role === "user" ? "USER" : "SONGWRITER"}: ${String(m.content).slice(0, 2500)}`).join("\n\n");
+  if (!recent) return;
+  sample(`${DEMO_LEARN}\n\nCURRENT PROFILE:\n${oldNotes || "(empty)"}\n\nLATEST EXCHANGE:\n${recent}\n\nSONGWRITER: ${String(reply).slice(0, 2500)}`, { modelTier: "quick", cache: false })
+    .then((r) => { const n = String(r?.text || "").trim().slice(0, 1700); if (n) store.set("melodia.memory", n); })
+    .catch(() => {});
+}
+// Real Claude answer in the hosted test version; returns false when not available
+async function demoClaude(history, prefs, reply) {
+  const sample = await getSample();
+  if (!sample) return false;
+  const p = Object.entries(prefs || {}).filter(([, v]) => v).map(([k, v]) => `${k}: ${v}`).join("; ");
+  const notes = store.get("melodia.memory") || "";
+  const done = Object.values(S.songs).filter((x) => x.status === "SUCCESS").slice(-5).reverse();
+  const memTxt = `\n\nToday's date: ${new Date().toISOString().slice(0, 10)}.`
+    + (notes ? `\n\nUSER MEMORY (what you learned about this user in earlier conversations). Use it naturally to personalise: their tastes, the people in their life, how they like to talk. Never recite it and never say you "remember" or have "memory"; just act on it. If it conflicts with what the user says now, follow the user.\n${notes}` : "")
+    + (done.length ? `\n\nSongs this user already made (newest first):\n${done.map((x) => `- "${x.title}" (${x.style})`).join("\n")}` : "");
+  const intro = `${DEMO_SYSTEM}${p ? `\n\nThe user picked these settings for this song (follow them unless the user asks otherwise in chat): ${p}.` : ""}${memTxt}\n\n--- Conversation ---\n\n`;
+  const input = history.map((m, i) => ({ role: m.role, content: i === 0 ? intro + m.content : m.content }));
+  try {
+    const r = await sample(input, {
+      cache: false,
+      onText: ({ text }) => { if (text && !/^Thinking/.test(text)) { reply.content = text; paintLast(); } },
+    });
+    reply.content = r.text || reply.content;
+    demoLearn(sample, history, reply.content, notes);
+  } catch (e) {
+    if (!reply.content) reply.content = `⚠️ ${e?.code === "rate_limited" ? t("limit") : t("err")}`;
+  }
+  return true;
+}
+async function demoApi(name, body) {
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const ok = (o) => new Response(JSON.stringify(o), { status: 200 });
+  if (name === "chat") {
+    const ka = /[Ⴀ-ჿ]/.test(body.messages.at(-1).content) || body.prefs?.language === "Georgian";
+    const g = body.prefs?.genre || "upbeat pop";
+    const text = ka
+      ? `აი პირველი ვერსია. თუ რამე შევცვალო, მითხარი!\n\n\`\`\`song\nTITLE: ზაფხულის ფერები\nSTYLE: ${g}, summer, acoustic guitar, catchy female vocals, Georgian language vocals\n---\n[Verse 1]\nზღვის პირას მზე ისევ ანათებს,\nქარი შენს სახელს ჩურჩულით ამბობს...\n\n[Chorus]\nეს ზაფხული ჩვენია, ჩვენია,\nყველა ფერი ჩვენთვის ციმციმებს!\n\`\`\``
+      : `Here's a first draft — tell me what to change!\n\n\`\`\`song\nTITLE: Colors of Summer\nSTYLE: ${g}, summer, acoustic guitar, catchy female vocals\n---\n[Verse 1]\nSun is shining on the sea again,\nWind is whispering your name...\n\n[Chorus]\nThis summer's ours, it's ours,\nEvery color shines for us!\n\`\`\``;
+    const stream = new ReadableStream({ async start(c) { const enc = new TextEncoder(); for (const ch of text.match(/.{1,6}/gs)) { c.enqueue(enc.encode(ch)); await sleep(12); } c.close(); } });
+    return new Response(stream, { status: 200 });
+  }
+  if (name === "generate") {
+    if (S.credits < 1) return new Response("{}", { status: 402 });
+    S.credits -= 1;
+    const song = { id: uid(), title: body.title, style: body.style || S.songs[body.sourceId]?.style, lyrics: body.lyrics, instrumental: !!body.instrumental,
+      kind: body.mode === "extend" ? "extend" : "song", status: "PENDING", tracks: [], created_at: new Date().toISOString(), _t: Date.now() };
+    S.songs[song.id] = song;
+    return ok({ song });
+  }
+  if (name === "song-status") {
+    const s = { ...S.songs[body.id] }; // a copy, like a real server response
+    if (Date.now() - s._t > 8000) {
+      s.status = "SUCCESS";
+      s.tracks = [{ id: "a1", title: s.title, audio: "demo.wav", image: "", duration: 154 }, { id: "a2", title: s.title, audio: "demo.wav", image: "", duration: 161 }];
+    }
+    return ok({ song: s });
+  }
+  if (name === "share") return ok({ share_id: "demo" });
+  return new Response("{}", { status: 404 });
+}
+
+// ───────────────────────── Start ─────────────────────────
+async function start() {
+  loadChats();
+  S.cur = S.chats[0]?.id || null;
+  renderApp();
+  await Promise.all([refreshCredits(), loadSongs()]);
+  if (S.view === "library") renderMain();
+}
+
+async function boot() {
+  document.documentElement.lang = lang;
+  if ("serviceWorker" in navigator && location.protocol !== "file:") navigator.serviceWorker.register("sw.js").catch(() => {});
+  if (DEMO) { S.credits = 5; return renderAuth(); }
+  S.sb = window.supabase.createClient(C.SUPABASE_URL, C.SUPABASE_ANON_KEY, { auth: { persistSession: true, detectSessionInUrl: true } });
+  const { data } = await S.sb.auth.getSession();
+  S.session = data.session;
+  S.sb.auth.onAuthStateChange((ev, session) => {
+    const had = !!S.session; S.session = session;
+    if (ev === "SIGNED_IN" && !had) start();
+    if (ev === "SIGNED_OUT") { S.songs = {}; renderAuth(); }
+  });
+  S.session ? start() : renderAuth();
+}
+boot();
+})();
