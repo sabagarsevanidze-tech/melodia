@@ -43,6 +43,10 @@ const T = {
     memEmpty: "Nothing yet. Melodia learns as you create songs together.", memForget: "Forget everything", memForgetSure: "Yes, erase it", memGone: "Done, Melodia forgot everything about you.",
     delete: "Delete", demoDl: "Download works in the real app — this is a demo.",
     regen: "New version", instr: "Instrumental", extend: "Extend", share: "Share", play: "Play", pause: "Pause",
+    editBtn: "Edit lyrics", editTitle: "Edit the lyrics", editHint: "Change any line yourself, or tell Melodia what to change. Then make a new version (1 credit).",
+    editAskLabel: "Want Melodia to help?", editAskPh: "e.g. make the second verse funnier, add her name to the chorus",
+    editAsk: "Ask Melodia", editMake: "Make new version", editAskMsg: (req, ly) => `${req}\n\nHere are my current lyrics (with my own edits):\n\n${ly}`,
+    editDefaultReq: "Please polish these lyrics and keep my edits.",
     extTitle: "Extend this song", extText: "Continues the song from its end. Add more lyrics, or leave empty for an instrumental continuation.",
     extLyrics: "Lyrics for the continuation (optional)", extended: "continued",
     shareText: (t) => `Listen to "${t}" — made with Melodia 🎵`, linkCopied: "Link copied — send it to anyone!",
@@ -81,6 +85,10 @@ const T = {
     memEmpty: "ჯერ არაფერი. Melodia ერთად შექმნილი სიმღერებიდან სწავლობს.", memForget: "ყველაფრის დავიწყება", memForgetSure: "დიახ, წაშალე", memGone: "მზადაა, Melodia-მ შენზე ყველაფერი დაივიწყა.",
     delete: "წაშლა", demoDl: "ჩამოტვირთვა ნამდვილ აპში იმუშავებს — ეს დემოა.",
     regen: "ახალი ვერსია", instr: "ინსტრუმენტალი", extend: "გაგრძელება", share: "გაზიარება", play: "დაკვრა", pause: "პაუზა",
+    editBtn: "ტექსტის შეცვლა", editTitle: "ტექსტის შეცვლა", editHint: "ნებისმიერი ხაზი თავად შეცვალე, ან უთხარი Melodia-ს რა შეცვალოს. მერე შექმენი ახალი ვერსია (1 კრედიტი).",
+    editAskLabel: "გინდა Melodia დაგეხმაროს?", editAskPh: "მაგ. მეორე კუპლეტი უფრო სასაცილო გახადე, მისაღერში მისი სახელი ჩასვი",
+    editAsk: "Melodia-ს თხოვნა", editMake: "ახალი ვერსიის შექმნა", editAskMsg: (req, ly) => `${req}\n\nაი ჩემი ახლანდელი ტექსტი (ჩემი ცვლილებებით):\n\n${ly}`,
+    editDefaultReq: "ეს ტექსტი დახვეწე და ჩემი ცვლილებები შეინარჩუნე.",
     extTitle: "სიმღერის გაგრძელება", extText: "სიმღერა ბოლოდან გაგრძელდება. დაამატე ტექსტი, ან დატოვე ცარიელი — გაგრძელდება ინსტრუმენტალურად.",
     extLyrics: "გაგრძელების ტექსტი (არასავალდებულო)", extended: "გაგრძელება",
     shareText: (t) => `მოუსმინე „${t}“ — შექმნილია Melodia-ში 🎵`, linkCopied: "ბმული დაკოპირდა — გაუგზავნე ვისაც გინდა!",
@@ -211,6 +219,8 @@ const ICONS = {
   memory: '<path d="M12 3a6 6 0 0 0-6 6c0 2.3 1.2 3.7 2.4 4.8.8.7 1.1 1.5 1.1 2.4V18h5v-1.8c0-.9.4-1.7 1.1-2.4C16.8 12.7 18 11.3 18 9a6 6 0 0 0-6-6z"/><path d="M10 21h4"/>',
   install: '<path d="M12 3v11M7.5 9.5 12 14l4.5-4.5"/><rect x="4" y="16" width="16" height="5" rx="1.5"/>',
   star: '<path d="M12 3.5l2.6 5.3 5.9.9-4.25 4.1 1 5.8L12 16.9l-5.25 2.7 1-5.8L3.5 9.7l5.9-.9z"/>',
+  edit: '<path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>',
+  sparkle: '<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z"/>',
   chevron: '<path d="M7 10l5 5 5-5"/>',
   check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
   globe: '<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.4 2.4 3.5 5.4 3.5 8.5s-1.1 6.1-3.5 8.5c-2.4-2.4-3.5-5.4-3.5-8.5s1.1-6.1 3.5-8.5z"/>',
@@ -610,12 +620,12 @@ function renderSongCard(id) {
       <div class="track">
         <button class="play ${isPlaying(n) ? "on" : ""}" data-act="play" data-song="${id}" data-n="${n}" aria-label="${t("play")}">${ic(isPlaying(n) ? "pause" : "play")}</button>
         <div class="tinfo"><b>v${n + 1}</b> <span class="muted">${tr.duration ? fmtDur(tr.duration) : ""}</span></div>
-        ${done ? `<button class="icon-btn sm" data-act="extend" data-song="${id}" data-n="${n}" title="${t("extend")}" aria-label="${t("extend")}">${ic("plus")}</button>` : ""}
         ${tr.path || tr.audio ? `<button class="icon-btn sm" data-act="dl" data-song="${id}" data-n="${n}" title="${t("download")}" aria-label="${t("download")}">${ic("download")}</button>` : ""}
       </div>`).join("")}</div>` : ""}
     ${done && S.view !== "library" ? `<div class="small ready-note">${t("readyNote")}</div>` : ""}
     ${done && DEMO ? `<div class="small muted">ℹ️ ${t("demoSong")}</div>` : ""}
     ${done ? `<div class="card-actions">
+      ${s.instrumental || !s.lyrics ? "" : `<button class="btn small ghost" data-act="edit" data-song="${id}">${ic("edit")} ${t("editBtn")}</button>`}
       <button class="btn small ghost" data-act="regen" data-song="${id}">${ic("redo")} ${t("regen")}</button>
       ${s.instrumental ? "" : `<button class="btn small ghost" data-act="instr" data-song="${id}">${ic("piano")} ${t("instr")}</button>`}
       <button class="btn small ghost" data-act="share" data-song="${id}">${ic("share")} ${t("share")}</button>
@@ -748,6 +758,14 @@ function songReadyEvent(song) {
   const chat = currentChat();
   if (!chat || S.view !== "chat" || S.streaming) return;
   if (!chat.messages.some((m) => (m.songs || []).includes(song.id))) return;
+  // One "song ready" message per song, and never two in a row: if Melodia already
+  // reacted to a ready song and the user hasn't written since, stay quiet.
+  chat.notified = chat.notified || [];
+  if (chat.notified.includes(song.id)) return;
+  chat.notified.push(song.id); saveChats();
+  const lastUser = chat.messages.map((m) => m.role === "user" && !m.hidden).lastIndexOf(true);
+  const lastEvent = chat.messages.map((m) => m.role === "user" && m.hidden).lastIndexOf(true);
+  if (lastEvent > lastUser) return;
   send(`[APP EVENT] The song "${song.title}" (${song.style || ""}) is ready and the user is listening to it now. Write a short, warm message (1-2 lines) in the user's language: congratulate them, then suggest ONE natural next step as described in SALES.`, { hidden: true });
 }
 
@@ -806,6 +824,33 @@ function openGenerate(song, attachTo) {
     title: $("#g-title").value, style: $("#g-style").value, lyrics: $("#g-lyrics").value,
     instrumental: $("#g-inst").checked, vocalGender: $("#g-voice").value, duration: +$("#g-len").value,
   }, attachTo, $("#g-go"));
+}
+
+function openEdit(songId) {
+  const s = S.songs[songId]; if (!s) return;
+  showModal(`
+    <h3>${t("editTitle")}</h3>
+    <p class="small muted">${t("editHint")}</p>
+    <textarea id="e-lyrics" rows="12" maxlength="5000" style="margin-top:12px;line-height:1.6">${esc(s.lyrics || "")}</textarea>
+    <label class="field" for="e-ask">${t("editAskLabel")}</label>
+    <input type="text" id="e-ask" maxlength="300" placeholder="${esc(t("editAskPh"))}" />
+    <button class="btn ghost block" id="e-ask-go" style="margin-top:8px">${ic("sparkle")} ${t("editAsk")}</button>
+    <div class="foot"><button class="btn ghost" data-act="close">${t("cancel")}</button><button class="btn primary" id="e-make">${ic("music")} ${t("editMake")}</button></div>`);
+  $("#e-ask-go").onclick = () => {
+    const ly = $("#e-lyrics").value.trim(); if (!ly) return;
+    const req = $("#e-ask").value.trim() || t("editDefaultReq");
+    closeModal();
+    // continue in the chat this song belongs to, so Melodia has the whole story
+    const chat = S.chats.find((c) => c.messages.some((m) => (m.songs || []).includes(songId)));
+    if (chat) S.cur = chat.id;
+    S.view = "chat"; renderApp();
+    send(t("editAskMsg", req, ly));
+  };
+  $("#e-make").onclick = () => {
+    const ly = $("#e-lyrics").value.trim(); if (!ly) return;
+    closeModal();
+    openGenerate({ title: s.title, style: s.style, lyrics: ly, instrumental: false }, findMessageWithSong(songId));
+  };
 }
 
 function openExtend(songId, n) {
@@ -951,6 +996,7 @@ document.addEventListener("click", async (e) => {
     case "regen": if (song) openGenerate({ title: song.title, style: song.style, lyrics: song.lyrics, instrumental: song.instrumental }, findMessageWithSong(song.id)); break;
     case "instr": if (song) openGenerate({ title: `${song.title} (instrumental)`.slice(0, 80), style: song.style, lyrics: "", instrumental: true }, findMessageWithSong(song.id)); break;
     case "extend": openExtend(el.dataset.song, +el.dataset.n); break;
+    case "edit": openEdit(el.dataset.song); break;
     case "share": shareSong(el.dataset.song); break;
     case "buy": app?.classList.remove("drawer"); openBuy(); break;
     case "memory": app?.classList.remove("drawer"); openMemory(); break;
