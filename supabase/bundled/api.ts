@@ -285,6 +285,7 @@ SALES (you are also the app's friendly salesperson, and an honest one):
   · share it with the person it is for;
   · another version for a different moment (acoustic, dance remix, a different genre) or an instrumental for a video or slideshow;
   · a song for someone else they mentioned, or for an upcoming occasion you know about.
+  · karaoke of the song (sing it themselves, or download a karaoke video), or the same song sung in their own voice ("In my voice"), which makes a very personal gift.
 - If you know an important date of someone in the user's life within the next ~30 days, you may mention it once, warmly (e.g. "Ana's birthday is on March 12, want her song ready in time?").
 - Rules: at most one suggestion per message, only at natural moments (lyrics finished, song ready, or the user says they are happy), never in the middle of creative work. Never invent discounts, deadlines or scarcity, never pressure or guilt-trip, never repeat an offer the user declined, and accept "no" at once. Don't mention prices or credits unless asked.
 
@@ -297,6 +298,7 @@ APP FACTS (answer questions about the app ONLY from this list; if something is n
 - All songs are kept in "My songs" / "ჩემი სიმღერები" in the menu.
 - "Edit lyrics" on a finished song opens its lyrics: the user can change any line themselves or ask you to help, then make a new version with the changed lyrics (1 credit). "New version" makes another take with the same lyrics, "Instrumental" a version without vocals (each costs 1 credit).
 - Karaoke (microphone icon next to a version): the app removes the vocals and shows the lyrics in time with the music so the user can sing along; they can switch the original vocals on and off. It costs 1 credit once per version, then it is free forever. It takes about 1–2 minutes to prepare.
+- "In my voice": the user records their own voice once (about 20 seconds of singing, then one short phrase to confirm it is really them). After that any song can be sung in their own voice by switching on "In my voice" when making the song. Creating the voice costs 3 credits once; each song in their voice costs 2 credits. Only the user's own voice may be used.
 - "Share" creates a public link with a player and the lyrics; anyone can listen without an account.
 - Settings above the message box: Language, Genre, Mood, Occasion. The genre list follows the song language; the user can also type their own style.
 - Install as an app: Android / Chrome: menu ⋮ → "Install app"; iPhone: open in Safari → Share → "Add to Home Screen"; laptop: the install icon in the address bar.
@@ -486,6 +488,7 @@ const h_generate: (req: Request) => Promise<Response> = (() => {
 // Takes 1 credit, starts a Suno task, returns the song row. Refunds if Suno rejects it.
 
 const MODEL = Deno.env.get("SUNO_MODEL") ?? "V6";
+const VOICE_SONG_COST = Number(Deno.env.get("VOICE_SONG_COST") ?? 2);
 const CALLBACK = () => `${Deno.env.get("SUPABASE_URL")}/functions/v1/api/suno-callback`;
 
 return (async (req) => {
@@ -545,9 +548,23 @@ return (async (req) => {
     if (/^(V5_5|V6)/.test(model)) payload.duration = duration;
   }
 
-  const { data: ok, error: cErr } = await admin.rpc("consume_credit", { p_user: user.id });
-  if (cErr) return json({ error: "server_error" }, 500);
-  if (!ok) return json({ error: "no_credits" }, 402);
+  // "In my voice": the user's own Suno voice sings it
+  let cost = 1, voice = false;
+  if (b?.myVoice && !instrumental) {
+    const { data: v } = await admin.from("voices").select("status, voice_id").eq("user_id", user.id).maybeSingle();
+    if (!v || v.status !== "ready" || !v.voice_id) return json({ error: "no_voice" }, 400);
+    payload.personaId = v.voice_id; payload.personaModel = "voice_persona";
+    delete payload.vocalGender;
+    cost = VOICE_SONG_COST; voice = true;
+  }
+
+  for (let i = 0; i < cost; i++) {
+    const { data: ok, error: cErr } = await admin.rpc("consume_credit", { p_user: user.id });
+    if (cErr || !ok) {
+      if (i) await admin.rpc("add_credits", { p_user: user.id, p_n: i });
+      return cErr ? json({ error: "server_error" }, 500) : json({ error: "no_credits" }, 402);
+    }
+  }
 
   let taskId: string | null = null;
   let reason = "suno_error";
@@ -562,7 +579,7 @@ return (async (req) => {
   } catch (e) { console.error("suno fetch", e); }
 
   if (!taskId) {
-    await admin.rpc("add_credits", { p_user: user.id, p_n: 1 }); // give the credit back
+    await admin.rpc("add_credits", { p_user: user.id, p_n: cost }); // give the credits back
     return json({ error: reason }, 502);
   }
 
@@ -570,7 +587,7 @@ return (async (req) => {
     user_id: user.id, task_id: taskId,
     title: (payload.title as string) || title, style: (payload.style as string) || style,
     lyrics, instrumental: extend ? !lyrics : instrumental, status: "PENDING",
-    model, kind: extend ? "extend" : "song", parent_id: source?.id ?? null,
+    model, kind: extend ? "extend" : "song", parent_id: source?.id ?? null, cost, voice,
   }).select().single();
   if (error) { console.error(error); return json({ error: "server_error" }, 500); }
 
@@ -860,6 +877,132 @@ return (async (req) => {
 
 })();
 
+// ── voice ──
+const h_voice: (req: Request) => Promise<Response> = (() => {
+// POST /functions/v1/voice  — "a song in my voice" (Suno Voice)
+//   { action: "status" }                         → current voice state (refreshes from Suno)
+//   { action: "start",  audio, lang, consent }   → takes VOICE_COST credits, uploads a sung sample, asks Suno for a phrase
+//   { action: "verify", audio }                  → uploads the user singing the phrase, Suno builds the voice
+//   { action: "newphrase" }                      → a fresh phrase (when the previous one failed)
+// audio = base64 WAV recorded in the app.
+
+const COST = Number(Deno.env.get("VOICE_COST") ?? 3);
+const LANGS = ["en", "zh", "es", "fr", "pt", "de", "ja", "ko", "hi", "ru"];
+
+// deno-lint-ignore no-explicit-any
+async function save(userId: string, name: string, b64: string) {
+  const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+  if (bytes.length < 20000 || bytes.length > 12 * 1024 * 1024) throw new Error("bad_audio");
+  const path = `${userId}/voice/${name}-${Date.now()}.wav`;
+  const { error } = await admin.storage.from("songs").upload(path, bytes, { contentType: "audio/wav", upsert: true });
+  if (error) throw new Error("storage");
+  const { data } = await admin.storage.from("songs").createSignedUrl(path, 60 * 60 * 24);
+  return { path, url: data!.signedUrl, seconds: Math.max(1, (bytes.length - 44) / (44100 * 2)) };
+}
+
+// deno-lint-ignore no-explicit-any
+async function suno(path: string, body?: any) {
+  const r = await sunoFetch(path, body ? { method: "POST", body: JSON.stringify(body) } : {});
+  const j = await r.json().catch(() => null);
+  if (!r.ok || j?.code !== 200) console.error("suno voice", path, r.status, JSON.stringify(j));
+  return j;
+}
+
+// deno-lint-ignore no-explicit-any
+async function refund(v: any, error: string) {
+  const { data } = await admin.from("voices").update({ status: "failed", error, refunded: true, updated_at: new Date().toISOString() })
+    .eq("user_id", v.user_id).eq("refunded", false).select("user_id");
+  if (data?.length && v.cost > 0) await admin.rpc("add_credits", { p_user: v.user_id, p_n: v.cost });
+}
+
+// deno-lint-ignore no-explicit-any
+async function refresh(v: any) {
+  if (!v) return v;
+  const upd: Record<string, unknown> = {};
+  if (v.status === "validating" && v.validate_task) {
+    const d = (await suno(`/api/v1/voice/validate-info?taskId=${encodeURIComponent(v.validate_task)}`))?.data;
+    const st = String(d?.status || "");
+    if (d?.validateInfo && (st.includes("wait_validating") || !st.includes("processing"))) { upd.status = "need_phrase"; upd.phrase = d.validateInfo; upd.error = null; }
+    if (st.includes("processing_validate_fail") || st === "fail") { await refund(v, d?.errorMessage || "sample_rejected"); return { ...v, status: "failed", error: d?.errorMessage || "sample_rejected" }; }
+  }
+  if (v.status === "creating" && v.gen_task) {
+    const d = (await suno(`/api/v1/voice/record-info?taskId=${encodeURIComponent(v.gen_task)}`))?.data;
+    const st = String(d?.status || "");
+    if (d?.voiceId && st.includes("success")) { upd.status = "ready"; upd.voice_id = d.voiceId; upd.error = null; }
+    else if (st.includes("processing_validate_fail")) { upd.status = "need_phrase"; upd.error = "phrase_mismatch"; } // let them sing the phrase again
+    else if (st === "fail") { await refund(v, d?.errorMessage || "voice_failed"); return { ...v, status: "failed", error: d?.errorMessage || "voice_failed" }; }
+  }
+  if (!Object.keys(upd).length) return v;
+  upd.updated_at = new Date().toISOString();
+  const { data } = await admin.from("voices").update(upd).eq("user_id", v.user_id).select().single();
+  return data ?? { ...v, ...upd };
+}
+
+// deno-lint-ignore no-explicit-any
+const view = (v: any) => v ? { status: v.status, phrase: v.status === "need_phrase" ? v.phrase : null, error: v.error, ready: v.status === "ready" } : { status: "none" };
+
+return (async (req) => {
+  const pre = preflight(req); if (pre) return pre;
+  const user = await getUser(req);
+  if (!user) return json({ error: "unauthorized" }, 401);
+  // deno-lint-ignore no-explicit-any
+  let b: any = {};
+  try { b = await req.json(); } catch { /* empty */ }
+  const { data: cur } = await admin.from("voices").select("*").eq("user_id", user.id).maybeSingle();
+
+  if (b?.action === "start") {
+    if (cur && ["validating", "need_phrase", "creating", "ready"].includes(cur.status)) return json({ voice: view(await refresh(cur)), cost: COST });
+    if (b?.consent !== true) return json({ error: "consent_required" }, 400);
+    for (let i = 0; i < COST; i++) {
+      const { data: ok } = await admin.rpc("consume_credit", { p_user: user.id });
+      if (!ok) { if (i) await admin.rpc("add_credits", { p_user: user.id, p_n: i }); return json({ error: "no_credits" }, 402); }
+    }
+    try {
+      const f = await save(user.id, "sample", String(b?.audio || ""));
+      const lang = LANGS.includes(b?.lang) ? b.lang : "en";
+      const j = await suno("/api/v1/voice/validate", { voiceUrl: f.url, vocalStartS: 0, vocalEndS: Math.min(30, Math.floor(f.seconds)), language: lang });
+      const taskId = j?.data?.taskId;
+      if (!taskId) throw new Error("provider");
+      const row = { user_id: user.id, status: "validating", validate_task: taskId, gen_task: null, voice_id: null, phrase: null, lang, sample_path: f.path, verify_path: null, cost: COST, refunded: false, error: null, updated_at: new Date().toISOString() };
+      const { data } = await admin.from("voices").upsert(row).select().single();
+      return json({ voice: view(data), cost: COST });
+    } catch (e) {
+      if (COST > 0) await admin.rpc("add_credits", { p_user: user.id, p_n: COST });
+      return json({ error: String((e as Error).message || "provider") }, 502);
+    }
+  }
+
+  if (b?.action === "verify") {
+    if (!cur || cur.status !== "need_phrase") return json({ error: "bad_state", voice: view(cur) }, 409);
+    try {
+      const f = await save(user.id, "phrase", String(b?.audio || ""));
+      const j = await suno("/api/v1/voice/generate", { taskId: cur.validate_task, verifyUrl: f.url, voiceName: `melodia-${user.id.slice(0, 8)}` });
+      const taskId = j?.data?.taskId;
+      if (!taskId) return json({ error: "provider" }, 502);
+      const { data } = await admin.from("voices").update({ status: "creating", gen_task: taskId, verify_path: f.path, error: null, updated_at: new Date().toISOString() }).eq("user_id", user.id).select().single();
+      return json({ voice: view(data) });
+    } catch (e) { return json({ error: String((e as Error).message || "provider") }, 502); }
+  }
+
+  if (b?.action === "newphrase") {
+    if (!cur || cur.status !== "need_phrase") return json({ error: "bad_state", voice: view(cur) }, 409);
+    const j = await suno("/api/v1/voice/regenerate", { taskId: cur.validate_task });
+    const taskId = j?.data?.taskId;
+    if (!taskId) return json({ error: "provider" }, 502);
+    const { data } = await admin.from("voices").update({ status: "validating", validate_task: taskId, phrase: null, error: null, updated_at: new Date().toISOString() }).eq("user_id", user.id).select().single();
+    return json({ voice: view(data) });
+  }
+
+  if (b?.action === "reset") { // start over after a failure (no charge until "start")
+    if (cur && cur.status === "failed") await admin.from("voices").delete().eq("user_id", user.id);
+    return json({ voice: { status: "none" }, cost: COST });
+  }
+
+  return json({ voice: view(await refresh(cur)), cost: COST });
+});
+
+})();
+
 const routes: Record<string, (req: Request) => Promise<Response>> = {
   "chat": h_chat,
   "generate": h_generate,
@@ -869,6 +1012,7 @@ const routes: Record<string, (req: Request) => Promise<Response>> = {
   "paddle-webhook": h_paddle_webhook,
   "karaoke": h_karaoke,
   "karaoke-callback": h_karaoke_callback,
+  "voice": h_voice,
 };
 
 Deno.serve((req) => {
