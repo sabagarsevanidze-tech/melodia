@@ -43,7 +43,8 @@ const T = {
     memEmpty: "Nothing yet. Melodia learns as you create songs together.", memForget: "Forget everything", memForgetSure: "Yes, erase it", memGone: "Done, Melodia forgot everything about you.",
     delete: "Delete", demoDl: "Download works in the real app — this is a demo.",
     regen: "New version", instr: "Instrumental", extend: "Extend", share: "Share", play: "Play", pause: "Pause",
-    myVoice: "My voice", inMyVoice: "In my voice", vTitle: "Songs in your own voice",
+    myVoice: "My voice", inMyVoice: "In my voice",
+    mvTitle: "This song in your voice", mvText: "Same song, same melody: now sung by you.", mvVersion: "Version", mvKeep: "Keep the melody", mvNew: "New melody instead", vTitle: "Songs in your own voice",
     vIntro: "Record yourself singing once, and from then on Melodia can sing any of your songs in your own voice. A perfect personal gift.",
     vPrice: (c, sc) => `Creating your voice: ${c} credits, once. Each song in your voice: ${sc} credits.`,
     vTips: "Find a quiet place and sing (don't speak) the lines below for 15–30 seconds. Only your voice: no music or other voices in the background. Don't use famous songs, Suno rejects them.",
@@ -111,7 +112,8 @@ const T = {
     memEmpty: "ჯერ არაფერი. Melodia ერთად შექმნილი სიმღერებიდან სწავლობს.", memForget: "ყველაფრის დავიწყება", memForgetSure: "დიახ, წაშალე", memGone: "მზადაა, Melodia-მ შენზე ყველაფერი დაივიწყა.",
     delete: "წაშლა", demoDl: "ჩამოტვირთვა ნამდვილ აპში იმუშავებს — ეს დემოა.",
     regen: "ახალი ვერსია", instr: "ინსტრუმენტალი", extend: "გაგრძელება", share: "გაზიარება", play: "დაკვრა", pause: "პაუზა",
-    myVoice: "ჩემი ხმა", inMyVoice: "ჩემი ხმით", vTitle: "სიმღერები შენი ხმით",
+    myVoice: "ჩემი ხმა", inMyVoice: "ჩემი ხმით",
+    mvTitle: "ეს სიმღერა შენი ხმით", mvText: "იგივე სიმღერა, იგივე მელოდია: ოღონდ შენ მღერი.", mvVersion: "ვერსია", mvKeep: "მელოდიის შენარჩუნებით", mvNew: "ახალი მელოდიით", vTitle: "სიმღერები შენი ხმით",
     vIntro: "ერთხელ ჩაიწერე როგორ მღერი და შემდეგ Melodia ნებისმიერ შენს სიმღერას შენი ხმით იმღერებს. იდეალური პირადი საჩუქარია.",
     vPrice: (c, sc) => `ხმის შექმნა: ${c} კრედიტი, ერთჯერადად. ყოველი სიმღერა შენი ხმით: ${sc} კრედიტი.`,
     vTips: "წყნარ ადგილას იყავი და 15–30 წამი იმღერე (არ ილაპარაკო) ქვემოთ მოცემული სტრიქონები. მხოლოდ შენი ხმა უნდა ისმოდეს: უკან მუსიკა ან სხვისი ხმა არა. ცნობილ სიმღერებს ნუ იმღერებ, Suno მათ არ იღებს.",
@@ -1593,6 +1595,24 @@ function openExtend(songId, n) {
   }, findMessageWithSong(songId), $("#x-go"));
 }
 
+// "In my voice" on an existing song: Suno covers the same track (keeps the melody) with the user's voice
+function openMyVoiceCover(songId) {
+  const s = S.songs[songId]; if (!s) return;
+  const cost = S.voiceSongCost || 2;
+  if (S.credits < cost) { toast(t("noCredits")); return openBuy(); }
+  const n = (s.tracks || []).length;
+  let pick = 0;
+  showModal(`
+    <h3>${ic("mic")} ${t("mvTitle")}</h3>
+    <p class="small muted">${t("mvText")}</p>
+    ${n > 1 ? `<div class="seg" id="mv-seg">${s.tracks.map((_, i) => `<button class="${i ? "" : "on"}" data-i="${i}">${t("mvVersion")} ${i + 1}</button>`).join("")}</div>` : ""}
+    <p class="small muted">${t("vSongCost", cost)}</p>
+    <div class="foot"><button class="btn ghost" id="mv-new">${t("mvNew")}</button><button class="btn primary" id="mv-go">${ic("check")} ${t("mvKeep")}</button></div>`);
+  $("#mv-seg")?.addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; pick = +b.dataset.i; $("#mv-seg").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b)); });
+  $("#mv-go").onclick = () => submitGeneration({ mode: "cover", sourceId: songId, track: pick, myVoice: true, title: s.title, style: s.style, lyrics: s.lyrics }, findMessageWithSong(songId), $("#mv-go"));
+  $("#mv-new").onclick = () => { closeModal(); openGenerate({ title: s.title, style: s.style, lyrics: s.lyrics, instrumental: false, myVoice: true }, findMessageWithSong(songId)); };
+}
+
 function findMessageWithSong(songId) {
   for (const c of S.chats) for (const m of c.messages) if ((m.songs || []).includes(songId)) return m;
   return null;
@@ -1723,7 +1743,7 @@ document.addEventListener("click", async (e) => {
     case "edit": openEdit(el.dataset.song); break;
     case "voice": e.preventDefault?.(); openVoice(); break;
     case "myvoice": { const sg = S.songs[el.dataset.song]; if (!sg) break;
-      if (S.voice?.ready) openGenerate({ title: sg.title, style: sg.style, lyrics: sg.lyrics, instrumental: false, myVoice: true }, findMessageWithSong(sg.id));
+      if (S.voice?.ready) openMyVoiceCover(sg.id);
       else openVoice(); break; }
     case "kara-close": closeKaraoke(); break;
     case "kara-video": karaokeVideoDialog(); break;
