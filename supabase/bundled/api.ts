@@ -887,6 +887,8 @@ const h_voice: (req: Request) => Promise<Response> = (() => {
 // audio = base64 WAV recorded in the app.
 
 const COST = Number(Deno.env.get("VOICE_COST") ?? 3);
+const CALLBACK = () => `${Deno.env.get("SUPABASE_URL")}/functions/v1/api/suno-callback`;
+const ADMIN_EMAILS = (Deno.env.get("ADMIN_EMAILS") ?? "saba.garsevanidze@gmail.com").toLowerCase().split(",").map((x) => x.trim()).filter(Boolean);
 const LANGS = ["en", "zh", "es", "fr", "pt", "de", "ja", "ko", "hi", "ru"];
 
 // deno-lint-ignore no-explicit-any
@@ -902,9 +904,9 @@ async function save(userId: string, name: string, b64: string) {
 
 // deno-lint-ignore no-explicit-any
 async function suno(path: string, body?: any) {
-  const r = await sunoFetch(path, body ? { method: "POST", body: JSON.stringify(body) } : {});
+  const r = await sunoFetch(path, body ? { method: "POST", body: JSON.stringify({ callBackUrl: CALLBACK(), ...body }) } : {});
   const j = await r.json().catch(() => null);
-  if (!r.ok || j?.code !== 200) console.error("suno voice", path, r.status, JSON.stringify(j));
+  if (!r.ok || j?.code !== 200) console.error("suno voice", path, r.status, JSON.stringify(j), body ? JSON.stringify({ ...body, voiceUrl: undefined, verifyUrl: undefined }) : "");
   return j;
 }
 
@@ -960,7 +962,9 @@ return (async (req) => {
     try {
       const f = await save(user.id, "sample", String(b?.audio || ""));
       const lang = LANGS.includes(b?.lang) ? b.lang : "en";
-      const j = await suno("/api/v1/voice/validate", { voiceUrl: f.url, vocalStartS: 0, vocalEndS: Math.min(30, Math.floor(f.seconds)), language: lang });
+      const vb = { voiceUrl: f.url, vocalStartS: 0, vocalEndS: Math.max(5, Math.min(30, Math.floor(f.seconds) - 1)), language: lang };
+      let j = await suno("/api/v1/voice/validate", vb);
+      if (!j?.data?.taskId) { await new Promise((r) => setTimeout(r, 1500)); j = await suno("/api/v1/voice/validate", vb); }
       const taskId = j?.data?.taskId;
       if (!taskId) throw new Error("provider");
       const row = { user_id: user.id, status: "validating", validate_task: taskId, gen_task: null, voice_id: null, phrase: null, lang, sample_path: f.path, verify_path: null, cost: COST, refunded: false, error: null, updated_at: new Date().toISOString() };
@@ -991,6 +995,32 @@ return (async (req) => {
     if (!taskId) return json({ error: "provider" }, 502);
     const { data } = await admin.from("voices").update({ status: "validating", validate_task: taskId, phrase: null, error: null, updated_at: new Date().toISOString() }).eq("user_id", user.id).select().single();
     return json({ voice: view(data) });
+  }
+
+  if (b?.action === "debug" && ADMIN_EMAILS.includes(String(user.email || "").toLowerCase())) {
+    // try variants on the latest uploaded sample; keep the first one that works as this user's voice (no charge)
+    const { data: files } = await admin.storage.from("songs").list(`${user.id}/voice`, { sortBy: { column: "created_at", order: "desc" }, limit: 20 });
+    const f = (files || []).find((x) => x.name.startsWith("sample-"));
+    if (!f) return json({ error: "no_sample" });
+    const path = `${user.id}/voice/${f.name}`;
+    const { data: su } = await admin.storage.from("songs").createSignedUrl(path, 60 * 60 * 24);
+    const tries = [
+      { voiceUrl: su!.signedUrl, vocalStartS: 0, vocalEndS: 28, language: "en" },
+      { voiceUrl: su!.signedUrl, vocalStartS: 0, vocalEndS: 10, language: "en" },
+      { voiceUrl: su!.signedUrl, vocalStartS: 0, vocalEndS: 10 },
+    ];
+    const out = [];
+    for (const t of tries) {
+      const r = await sunoFetch("/api/v1/voice/validate", { method: "POST", body: JSON.stringify({ callBackUrl: CALLBACK(), ...t }) });
+      const j = await r.json().catch(() => null);
+      out.push({ end: t.vocalEndS, lang: t.language ?? null, status: r.status, j });
+      const taskId = j?.data?.taskId;
+      if (taskId) {
+        await admin.from("voices").upsert({ user_id: user.id, status: "validating", validate_task: taskId, gen_task: null, voice_id: null, phrase: null, lang: t.language ?? "en", sample_path: path, verify_path: null, cost: 0, refunded: false, error: null, updated_at: new Date().toISOString() });
+        break;
+      }
+    }
+    return json({ size: f.metadata?.size, out });
   }
 
   if (b?.action === "reset") { // start over after a failure (no charge until "start")
