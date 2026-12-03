@@ -12,7 +12,7 @@ const T = {
     tagline: "Write lyrics with AI, then turn them into real songs.",
     email: "Email", sendCode: "Send login code", code: "6-digit code from your email",
     verify: "Log in", or: "or", google: "Continue with Google", changeEmail: "Use another email",
-    codeSent: "We sent a code to", newChat: "+ New song", chats: "Chats", library: "My songs",
+    codeSent: "Check your email: open the login link we sent to", codeOr: "on this device. If the email shows a 6-digit code instead, enter it here:", newChat: "+ New song", chats: "Chats", library: "My songs",
     logout: "Log out", buy: "Buy credits", credits: "credits",
     emptyTitle: "What should your song be about?",
     emptyText: "Tell me who it's for and what happened: names, memories, little details. The more you share, the more personal the song. I'll write the lyrics right away.",
@@ -50,7 +50,7 @@ const T = {
     tagline: "დაწერე ტექსტი AI-სთან ერთად და აქციე ნამდვილ სიმღერად.",
     email: "ელფოსტა", sendCode: "კოდის გაგზავნა", code: "6-ნიშნა კოდი ელფოსტიდან",
     verify: "შესვლა", or: "ან", google: "Google-ით შესვლა", changeEmail: "სხვა ელფოსტა",
-    codeSent: "კოდი გაიგზავნა მისამართზე", newChat: "+ ახალი სიმღერა", chats: "ჩატები", library: "ჩემი სიმღერები",
+    codeSent: "შეამოწმე ელფოსტა: გახსენი შესვლის ბმული, რომელიც გავაგზავნეთ მისამართზე", codeOr: "ამავე მოწყობილობაზე. თუ წერილში 6-ნიშნა კოდია, ჩაწერე აქ:", newChat: "+ ახალი სიმღერა", chats: "ჩატები", library: "ჩემი სიმღერები",
     logout: "გასვლა", buy: "კრედიტის ყიდვა", credits: "კრედიტი",
     emptyTitle: "რაზე იყოს შენი სიმღერა?",
     emptyText: "მომიყევი, ვისთვისაა და რა მოხდა: სახელები, მოგონებები, პატარა დეტალები. რაც მეტს მომიყვები, მით უფრო პირადული გამოვა სიმღერა. ტექსტს მაშინვე დავწერ.",
@@ -243,7 +243,7 @@ function renderAuth(step = "email") {
         </form>
         ${C.GOOGLE_LOGIN ? `<div class="divider">${t("or")}</div><button class="btn ghost block" data-act="google">G&nbsp; ${t("google")}</button>` : ""}
       ` : `
-        <p class="small muted">${t("codeSent")} <b>${esc(S.pendingEmail)}</b></p>
+        <p class="small muted">📧 ${t("codeSent")} <b>${esc(S.pendingEmail)}</b> ${t("codeOr")}</p>
         <form id="f-code">
           <input type="text" id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="10" required placeholder="${t("code")}" />
           <button class="btn primary block" type="submit">${t("verify")}</button>
@@ -257,7 +257,7 @@ function renderAuth(step = "email") {
     e.preventDefault();
     const email = $("#email").value.trim(); const btn = fe.querySelector("button"); btn.disabled = true;
     if (DEMO) { S.session = { user: { id: "demo", email } }; return start(); }
-    const { error } = await S.sb.auth.signInWithOtp({ email, options: { shouldCreateUser: true } });
+    const { error } = await S.sb.auth.signInWithOtp({ email, options: { shouldCreateUser: true, emailRedirectTo: location.origin + location.pathname } });
     btn.disabled = false;
     if (error) return toast(error.message);
     S.pendingEmail = email; renderAuth("code");
