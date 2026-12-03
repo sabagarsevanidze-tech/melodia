@@ -898,9 +898,29 @@ async function save(userId: string, name: string, b64: string, secs: unknown) {
   const { error } = await admin.storage.from("songs").upload(path, bytes, { contentType: "audio/mpeg", upsert: true });
   if (error) throw new Error("storage");
   const { data } = await admin.storage.from("songs").createSignedUrl(path, 60 * 60 * 24);
+  const url = await rehost(data!.signedUrl, `${crypto.randomUUID()}.mp3`);
   const est = bytes.length / 16000; // 128 kbps
   const n = Number(secs);
-  return { path, url: data!.signedUrl, seconds: Number.isFinite(n) && n > 0 ? Math.min(n, est * 1.5 + 2) : est };
+  return { path, url, seconds: Number.isFinite(n) && n > 0 ? Math.min(n, est * 1.5 + 2) : est };
+}
+
+// Suno can't read our storage links ("Server exception"), so copy the file to sunoapi's own file host first.
+const UPLOAD_HOSTS = (Deno.env.get("SUNO_UPLOAD_HOSTS") ?? "https://sunoapiorg.redpandaai.co,https://apibox.erweima.ai").split(",");
+async function rehost(url: string, name: string) {
+  for (const h of UPLOAD_HOSTS) {
+    try {
+      const r = await fetch(`${h.trim()}/api/file-url-upload`, {
+        method: "POST",
+        headers: { "Authorization": `Bearer ${Deno.env.get("SUNO_API_KEY")}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ fileUrl: url, uploadPath: "melodia-voice", fileName: name }),
+      });
+      const j = await r.json().catch(() => null);
+      const u = j?.data?.downloadUrl;
+      if (u) return u as string;
+      console.error("suno upload", h, r.status, JSON.stringify(j));
+    } catch (e) { console.error("suno upload", h, String(e)); }
+  }
+  return url;
 }
 
 // deno-lint-ignore no-explicit-any
@@ -996,6 +1016,20 @@ return (async (req) => {
     if (!taskId) return json({ error: "provider" }, 502);
     const { data } = await admin.from("voices").update({ status: "validating", validate_task: taskId, phrase: null, error: null, updated_at: new Date().toISOString() }).eq("user_id", user.id).select().single();
     return json({ voice: view(data) });
+  }
+
+  if (b?.action === "retrylast" && (Deno.env.get("ADMIN_EMAILS") ?? "saba.garsevanidze@gmail.com").toLowerCase().split(",").includes(String(user.email || "").toLowerCase())) {
+    // admin test: run the last uploaded sample again (no charge)
+    const { data: files } = await admin.storage.from("songs").list(`${user.id}/voice`, { sortBy: { column: "created_at", order: "desc" }, limit: 20 });
+    const f = (files || []).find((x) => x.name.startsWith("sample-") && x.name.endsWith(".mp3"));
+    if (!f) return json({ error: "no_sample" });
+    const path = `${user.id}/voice/${f.name}`;
+    const { data: su } = await admin.storage.from("songs").createSignedUrl(path, 60 * 60 * 24);
+    const url = await rehost(su!.signedUrl, `${crypto.randomUUID()}.mp3`);
+    const j = await suno("/api/v1/voice/validate", { voiceUrl: url, vocalStartS: 0, vocalEndS: 25, language: "en" });
+    const taskId = j?.data?.taskId;
+    if (taskId) await admin.from("voices").upsert({ user_id: user.id, status: "validating", validate_task: taskId, gen_task: null, voice_id: null, phrase: null, lang: "en", sample_path: path, verify_path: null, cost: 0, refunded: false, error: null, updated_at: new Date().toISOString() });
+    return json({ rehosted: url !== su!.signedUrl, host: new URL(url).host, j });
   }
 
   if (b?.action === "reset") { // start over after a failure (no charge until "start")
