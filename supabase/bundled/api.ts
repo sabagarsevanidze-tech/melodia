@@ -812,19 +812,22 @@ return (async (req) => {
       if (!ok) { if (i) await admin.rpc("add_credits", { p_user: user.id, p_n: i }); return json({ error: "no_credits" }, 402); }
     }
   }
-  // Prefer our permanent copy (provider files expire after ~15 days)
-  let audioUrl: string | null = null;
-  if (tr.path) {
+  // Fresh songs: let sunoapi.org use its own copy (taskId + audioId). Older than ~14 days the
+  // provider's files are gone, so we hand it a link to our permanent copy instead.
+  const fresh = Date.now() - new Date(song.created_at).getTime() < 14 * 24 * 3600 * 1000;
+  const ask = async (payload: Record<string, unknown>) => {
+    const r = await sunoFetch("/api/v1/vocal-removal/generate", { method: "POST", body: JSON.stringify({ type: "separate_vocal", callBackUrl: CALLBACK(), ...payload }) });
+    const j = await r.json().catch(() => null);
+    if (!r.ok || j?.code !== 200 || !j?.data?.taskId) { console.error("vocal removal failed", r.status, JSON.stringify(j), Object.keys(payload).join(",")); return null; }
+    return j.data.taskId as string;
+  };
+  let taskId: string | null = null;
+  if (fresh) taskId = await ask({ taskId: song.task_id, audioId: tr.id });
+  if (!taskId && tr.path) {
     const { data } = await admin.storage.from("songs").createSignedUrl(tr.path, 60 * 60 * 2);
-    audioUrl = data?.signedUrl ?? null;
+    if (data?.signedUrl) taskId = await ask({ audioUrl: data.signedUrl });
   }
-  const payload: Record<string, unknown> = { type: "separate_vocal", callBackUrl: CALLBACK() };
-  if (audioUrl) payload.audioUrl = audioUrl; else { payload.taskId = song.task_id; payload.audioId = tr.id; }
-  const r = await sunoFetch("/api/v1/vocal-removal/generate", { method: "POST", body: JSON.stringify(payload) });
-  const j = await r.json().catch(() => null);
-  const taskId = j?.data?.taskId;
-  if (!r.ok || j?.code !== 200 || !taskId) {
-    console.error("vocal removal failed", r.status, JSON.stringify(j));
+  if (!taskId) {
     if (COST > 0) await admin.rpc("add_credits", { p_user: user.id, p_n: COST });
     return json({ error: "provider_error" }, 502);
   }
