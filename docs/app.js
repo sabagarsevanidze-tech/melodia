@@ -49,8 +49,8 @@ const T = {
     kPreparing2: "Usually 1–2 minutes. You can hide this, we'll tell you when it's ready.", kReady: (ti) => `Karaoke for "${ti}" is ready!`, kOpen: "Open",
     kVocals: "Vocals", kNoVox: "Without vocals", kWithVox: "With vocals", kVideo: "Video", kVideoTitle: "Download karaoke video",
     kVideoText: "An MP4 video with the music and the lyrics lighting up in time, ready for YouTube, Instagram or a party.",
-    kWide: "Wide 16:9", kTall: "Phone 9:16", kVideoNote: "The video is recorded in real time, so it takes as long as the song. It's free.",
-    kVideoMake: "Make video", kVideoRec: "Recording the video…", kVideoKeep: "Keep this window open until it finishes; the download starts by itself.",
+    kWide: "Wide 16:9", kTall: "Phone 9:16", kVideoNote: "Free. Usually ready in under a minute.",
+    kVideoMake: "Make video", kVideoMaking: "Making the video…", kVideoFastNote: "Usually under a minute. You can hide this, the download starts by itself.", kVideoRec: "Recording the video…", kVideoKeep: "Keep this window open until it finishes; the download starts by itself.",
     kVideoDone: "Your karaoke video is downloading!", kVideoDoneWebm: "Video downloaded (WebM: this browser can't record MP4; Chrome or Safari can).",
     kVideoUnsupported: "This browser can't record video. Please try Chrome or Safari.", kSync: "Lyrics timing:", kEarlier: "earlier", kLater: "later", kSec: "s", kNoTiming: "Word timing isn't available for this version, the lyrics follow the song roughly.",
     kFailed: "Couldn't make the karaoke this time. Your credit was returned.", kRetry: "Try again", kTap: "Press play and sing!",
@@ -102,8 +102,8 @@ const T = {
     kPreparing2: "ჩვეულებრივ 1–2 წუთი სჭირდება. შეგიძლია დამალო, მზად რომ იქნება გეტყვი.", kReady: (ti) => `„${ti}“-ის კარაოკე მზადაა!`, kOpen: "გახსნა",
     kVocals: "ვოკალი", kNoVox: "ვოკალის გარეშე", kWithVox: "ვოკალით", kVideo: "ვიდეო", kVideoTitle: "კარაოკე ვიდეოს ჩამოტვირთვა",
     kVideoText: "MP4 ვიდეო მუსიკით და დროში ანთებული ტექსტით: YouTube-ისთვის, Instagram-ისთვის ან წვეულებისთვის.",
-    kWide: "ფართო 16:9", kTall: "ტელეფონი 9:16", kVideoNote: "ვიდეო რეალურ დროში იწერება, ამიტომ სიმღერის სიგრძის დრო სჭირდება. უფასოა.",
-    kVideoMake: "ვიდეოს შექმნა", kVideoRec: "ვიდეო იწერება…", kVideoKeep: "ეს ფანჯარა ღია დატოვე დასრულებამდე, ჩამოტვირთვა თავისით დაიწყება.",
+    kWide: "ფართო 16:9", kTall: "ტელეფონი 9:16", kVideoNote: "უფასოა. ჩვეულებრივ წუთზე ნაკლებში მზადდება.",
+    kVideoMake: "ვიდეოს შექმნა", kVideoMaking: "ვიდეო მზადდება…", kVideoFastNote: "ჩვეულებრივ წუთზე ნაკლები სჭირდება. შეგიძლია დამალო, ჩამოტვირთვა თავისით დაიწყება.", kVideoRec: "ვიდეო იწერება…", kVideoKeep: "ეს ფანჯარა ღია დატოვე დასრულებამდე, ჩამოტვირთვა თავისით დაიწყება.",
     kVideoDone: "კარაოკე ვიდეო იტვირთება!", kVideoDoneWebm: "ვიდეო ჩამოიტვირთა (WebM: ეს ბრაუზერი MP4-ს ვერ იწერს, Chrome ან Safari შეძლებს).",
     kVideoUnsupported: "ეს ბრაუზერი ვიდეოს ვერ იწერს. სცადე Chrome ან Safari.", kSync: "ტექსტის დრო:", kEarlier: "ადრე", kLater: "გვიან", kSec: "წმ", kNoTiming: "ამ ვერსიისთვის სიტყვების ზუსტი დრო მიუწვდომელია, ტექსტი სიმღერას დაახლოებით მიჰყვება.",
     kFailed: "კარაოკე ამჯერად ვერ შეიქმნა. კრედიტი დაგიბრუნდა.", kRetry: "თავიდან ცდა", kTap: "დააჭირე დაკვრას და იმღერე!",
@@ -934,6 +934,7 @@ function karaokeLines(words, lyrics, duration) {
 }
 
 function closeKaraoke() {
+  Object.values(K.vid || {}).forEach((j) => { if (j.state === "run" && !j.user) { j.abort = true; } });
   K.audio.pause(); cancelAnimationFrame(K.raf);
   K.el?.remove(); K.el = null; K.songId = null;
 }
@@ -1100,6 +1101,8 @@ function karaokeScreen(songId, n, k) {
     K.raf = requestAnimationFrame(tick);
   };
   cancelAnimationFrame(K.raf); K.raf = requestAnimationFrame(tick);
+  const id0 = songId;
+  setTimeout(async () => { if (K.songId === id0 && await kFastOk()) kVideoJob(songId, n, false, false, false); }, 1500);
 }
 
 // ───────── Karaoke video (MP4) — drawn on a canvas and recorded in real time ─────────
@@ -1118,10 +1121,160 @@ function karaokeVideoDialog() {
     </div>`);
   const pick = (id) => $(id).querySelectorAll("button").forEach((b) => b.onclick = () => $(id).querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b)));
   pick("#kv-vox"); pick("#kv-fmt");
-  $("#kv-go").onclick = () => {
+  $("#kv-go").onclick = async () => {
     const withVox = $("#kv-vox .on").dataset.v === "1", tall = $("#kv-fmt .on").dataset.f === "v";
-    karaokeRecord(withVox, tall);
+    if (await kFastOk()) karaokeVideoFast(withVox, tall); else karaokeRecord(withVox, tall);
   };
+}
+
+// Fast export: frames are drawn and encoded as fast as the device can (WebCodecs + MP4 muxer),
+// no real-time playback needed. A wide, no-vocals version starts in the background as soon as
+// the karaoke screen opens, so "Video" is usually instant.
+K.vid = {};
+let kMuxerLoad = null;
+const kYield = () => new Promise((r) => { const ch = new MessageChannel(); ch.port1.onmessage = () => r(); ch.port2.postMessage(0); });
+async function kFastOk() {
+  if (!(window.VideoEncoder && window.AudioEncoder && window.VideoFrame && window.AudioData)) return false;
+  if (!window.Mp4Muxer) {
+    kMuxerLoad = kMuxerLoad || new Promise((res) => { const sc = document.createElement("script"); sc.src = "mp4-muxer.js?v=1"; sc.onload = () => res(true); sc.onerror = () => res(false); document.head.appendChild(sc); });
+    if (!(await kMuxerLoad)) return false;
+  }
+  return !!window.Mp4Muxer;
+}
+async function kAssets(s, W, H) {
+  const bg = document.createElement("canvas"); bg.width = W; bg.height = H; const b = bg.getContext("2d");
+  const img = (s.tracks || []).find((x) => x.image)?.image;
+  const cover = img ? await new Promise((res) => { const im = new Image(); im.crossOrigin = "anonymous"; im.onload = () => res(im); im.onerror = () => res(null); im.src = img; setTimeout(() => res(null), 6000); }) : null;
+  if (cover) {
+    b.filter = "blur(36px) brightness(0.38) saturate(1.3)";
+    const sc = Math.max(W / cover.width, H / cover.height) * 1.2; b.drawImage(cover, (W - cover.width * sc) / 2, (H - cover.height * sc) / 2, cover.width * sc, cover.height * sc); b.filter = "none";
+  } else {
+    const gr = b.createRadialGradient(W / 2, H * 0.4, 10, W / 2, H * 0.45, Math.max(W, H) * 0.7); gr.addColorStop(0, "#3A1E3F"); gr.addColorStop(1, "#0B0713"); b.fillStyle = gr; b.fillRect(0, 0, W, H);
+  }
+  b.fillStyle = "rgba(11,7,19,0.35)"; b.fillRect(0, 0, W, H);
+  const logo = await new Promise((res) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = "icons/logo-small.svg"; });
+  return { bg, logo };
+}
+function kDraw(g, W, H, tall, A, title, lines, off, tm, dur) {
+  const font = (px, w = 700) => `${w} ${px}px "Space Grotesk", "Noto Sans Georgian", "Inter", sans-serif`;
+  const fit = (txt, px, maxW) => { g.font = font(px); while (g.measureText(txt).width > maxW && px > 18) { px -= 2; g.font = font(px); } return px; };
+  g.drawImage(A.bg, 0, 0);
+  const pad = tall ? 70 : 44;
+  if (A.logo) g.drawImage(A.logo, pad, pad - 6, 40, 40);
+  g.textBaseline = "middle";
+  g.fillStyle = "#FFFFFF"; g.font = font(26); g.textAlign = "left"; g.fillText("Melodia", pad + 52, pad + 14);
+  if (!tall) { g.fillStyle = "rgba(255,255,255,0.7)"; g.font = font(22, 500); g.textAlign = "right"; g.fillText(String(title || "").slice(0, 60), W - pad, pad + 14); }
+  else { g.fillStyle = "rgba(255,255,255,0.75)"; const px = fit(String(title || ""), 34, W - pad * 2); g.font = font(px, 600); g.textAlign = "center"; g.fillText(String(title || ""), W / 2, pad + 90); }
+  const t2 = tm - off;
+  let i = -1; for (let j = 0; j < lines.length; j++) if (lines[j].s <= t2 + 0.25) i = j; else break;
+  let d = i < 0 ? 0 : i; if (i >= 0 && lines[i + 1] && t2 > lines[i].e + 0.8) d = i + 1;
+  const cy = H / 2, maxW = W - pad * 2; const txt = (l) => (l ? l.ws.map((w) => w.w).join(" ") : "");
+  const prev = lines[d - 1], cur = lines[d], next = lines[d + 1];
+  g.textAlign = "center";
+  if (prev) { const px = fit(txt(prev), tall ? 40 : 30, maxW); g.font = font(px); g.fillStyle = "rgba(255,255,255,0.3)"; g.fillText(txt(prev), W / 2, cy - (tall ? 150 : 95)); }
+  if (next) { const px = fit(txt(next), tall ? 46 : 34, maxW); g.font = font(px); g.fillStyle = "rgba(255,255,255,0.5)"; g.fillText(txt(next), W / 2, cy + (tall ? 150 : 95)); }
+  if (cur) {
+    const full = txt(cur); const px = fit(full, tall ? 84 : 64, maxW); g.font = font(px);
+    let x = W / 2 - g.measureText(full).width / 2; const space = g.measureText(" ").width; g.textAlign = "left";
+    cur.ws.forEach((w) => {
+      const ww = g.measureText(w.w).width; const f = t2 <= w.s ? 0 : t2 >= w.f ? 1 : (t2 - w.s) / (w.f - w.s);
+      g.fillStyle = "#FFFFFF"; g.fillText(w.w, x, cy);
+      if (f > 0) { g.save(); g.beginPath(); g.rect(x, cy - px, ww * f, px * 2); g.clip(); g.fillStyle = "#FF6B4D"; g.fillText(w.w, x, cy); g.restore(); }
+      x += ww + space;
+    });
+    const wait = cur.s - t2, prevEnd = prev ? prev.e : 0;
+    if (wait > 0 && wait <= 3.2 && cur.s - prevEnd > 3.5) for (let k = 0; k < 3; k++) { g.globalAlpha = k < Math.ceil(wait) ? 1 : 0.15; g.fillStyle = "#FF6B4D"; g.beginPath(); g.arc(W / 2 + (k - 1) * 28, cy - px - 18, 8, 0, Math.PI * 2); g.fill(); g.globalAlpha = 1; }
+  }
+  if (dur) { g.fillStyle = "rgba(255,255,255,0.15)"; g.fillRect(pad, H - pad, W - pad * 2, 4); g.fillStyle = "#FF6B4D"; g.fillRect(pad, H - pad, (W - pad * 2) * Math.min(1, tm / dur), 4); }
+}
+const kVidKey = (id, n, vox, tall) => `${id}:${n}:${vox ? 1 : 0}:${tall ? 1 : 0}`;
+function kVideoJob(songId, n, withVox, tall, user) {
+  const key = kVidKey(songId, n, withVox, tall); const old = K.vid[key];
+  if (old && old.off === K.off && old.state !== "err" && !old.abort) { if (user) old.user = true; return old; }
+  if (old && old.state === "run" && !old.user) old.abort = true; // settings changed: drop the stale background job
+  const job = K.vid[key] = { key, state: "run", p: 0, off: K.off, user: !!user, abort: false, blob: null, err: null };
+  job.promise = kEncode(job, songId, n, withVox, tall).then((blob) => { job.blob = blob; job.state = "done"; job.p = 1; }).catch((e) => { job.state = "err"; job.err = e; console.warn("karaoke video", e); });
+  return job;
+}
+async function kEncode(job, songId, n, withVox, tall) {
+  const s = S.songs[songId]; const tr = s.tracks[n];
+  const lines = K.songId === songId && K.n === n ? K.lines : null; if (!lines) throw new Error("no lines");
+  const W = tall ? 1080 : 1280, H = tall ? 1920 : 720, FPS = 30, SR = 48000;
+  const url = withVox ? trackUrl(tr) : K.src.inst;
+  const buf = await (await fetch(url)).arrayBuffer();
+  const audioBuf = await new OfflineAudioContext(2, 1, SR).decodeAudioData(buf);
+  const dur = audioBuf.duration;
+  let acodec = "mp4a.40.2", mcodec = "aac";
+  if (!(await AudioEncoder.isConfigSupported({ codec: acodec, sampleRate: SR, numberOfChannels: 2, bitrate: 160000 })).supported) { acodec = "opus"; mcodec = "opus"; }
+  let vcodec = null;
+  for (const c of ["avc1.640028", "avc1.4d0028", "avc1.42002a", "avc1.42001f"]) {
+    if ((await VideoEncoder.isConfigSupported({ codec: c, width: W, height: H, bitrate: tall ? 4000000 : 3000000, framerate: FPS })).supported) { vcodec = c; break; }
+  }
+  if (!vcodec) throw new Error("no h264");
+  const A = await kAssets(s, W, H); await document.fonts?.ready;
+  const target = new Mp4Muxer.ArrayBufferTarget();
+  const muxer = new Mp4Muxer.Muxer({ target, video: { codec: "avc", width: W, height: H }, audio: { codec: mcodec, sampleRate: SR, numberOfChannels: 2 }, fastStart: "in-memory", firstTimestampBehavior: "offset" });
+  let encErr = null;
+  const venc = new VideoEncoder({ output: (c, m) => muxer.addVideoChunk(c, m), error: (e) => { encErr = e; } });
+  venc.configure({ codec: vcodec, width: W, height: H, bitrate: tall ? 4000000 : 3000000, framerate: FPS });
+  const aenc = new AudioEncoder({ output: (c, m) => muxer.addAudioChunk(c, m), error: (e) => { encErr = e; } });
+  aenc.configure({ codec: acodec, sampleRate: SR, numberOfChannels: 2, bitrate: 160000 });
+  // audio
+  const L = audioBuf.getChannelData(0), R = audioBuf.numberOfChannels > 1 ? audioBuf.getChannelData(1) : L;
+  const CH = 4096;
+  for (let o = 0; o < audioBuf.length; o += CH) {
+    const nF = Math.min(CH, audioBuf.length - o); const data = new Float32Array(nF * 2);
+    data.set(L.subarray(o, o + nF), 0); data.set(R.subarray(o, o + nF), nF);
+    const ad = new AudioData({ format: "f32-planar", sampleRate: SR, numberOfFrames: nF, numberOfChannels: 2, timestamp: Math.round((o / SR) * 1e6), data });
+    aenc.encode(ad); ad.close();
+  }
+  // video
+  const cv = window.OffscreenCanvas ? new OffscreenCanvas(W, H) : Object.assign(document.createElement("canvas"), { width: W, height: H });
+  const g = cv.getContext("2d");
+  const total = Math.ceil(dur * FPS);
+  for (let i = 0; i < total; i++) {
+    if (job.abort) { try { venc.close(); aenc.close(); } catch {} throw new Error("aborted"); }
+    if (encErr) throw encErr;
+    kDraw(g, W, H, tall, A, s.title, lines, job.off, i / FPS, dur);
+    const vf = new VideoFrame(cv, { timestamp: Math.round((i * 1e6) / FPS), duration: Math.round(1e6 / FPS) });
+    venc.encode(vf, { keyFrame: i % (FPS * 2) === 0 }); vf.close();
+    while (venc.encodeQueueSize > 6) await kYield();
+    if (i % 8 === 0) { job.p = i / total; await kYield(); }
+  }
+  await venc.flush(); await aenc.flush(); if (encErr) throw encErr;
+  muxer.finalize(); venc.close(); aenc.close();
+  return new Blob([target.buffer], { type: "video/mp4" });
+}
+function kDownload(blob, s) {
+  const url = URL.createObjectURL(blob);
+  const name = `${String(s.title || "karaoke").replace(/[^\p{L}\p{N} _-]/gu, "").trim() || "karaoke"} - karaoke.mp4`;
+  const a = document.createElement("a"); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+function karaokeVideoFast(withVox, tall) {
+  const songId = K.songId, n = K.n, s = S.songs[songId];
+  const job = kVideoJob(songId, n, withVox, tall, true);
+  if (job.state === "done") { closeModal(); kDownload(job.blob, s); return toast(t("kVideoDone"), 4000); }
+  showModal(`<div class="kara-sheet">
+      <div class="kara-ic spin">${ic("download")}</div>
+      <h3>${t("kVideoMaking")}</h3>
+      <p class="muted" style="margin:6px 0 14px">${esc(s.title || "")}</p>
+      <div class="progress det"><div id="kv-bar" style="width:${Math.round(job.p * 100)}%"></div></div>
+      <p class="gen-msg" id="kv-time" style="margin-top:12px">${Math.round(job.p * 100)}%</p>
+      <p class="small muted">${t("kVideoFastNote")}</p>
+      <div class="foot"><button class="btn ghost" data-act="close">${t("kHide")}</button></div>
+    </div>`);
+  const iv = setInterval(() => {
+    const bar = $("#kv-bar"), tl = $("#kv-time");
+    if (bar) bar.style.width = `${Math.round(job.p * 100)}%`; if (tl) tl.textContent = `${Math.round(job.p * 100)}%`;
+    if (job.state === "done") {
+      clearInterval(iv); if (bar) closeModal();
+      kDownload(job.blob, s); toast(t("kVideoDone"), 4000);
+    } else if (job.state === "err") {
+      clearInterval(iv); if (bar) closeModal();
+      karaokeRecord(withVox, tall); // fall back to real-time recording
+    }
+  }, 250);
 }
 
 async function karaokeRecord(withVox, tall) {
