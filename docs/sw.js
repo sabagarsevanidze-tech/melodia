@@ -1,8 +1,8 @@
 // Melodia service worker — caches the app shell so it opens fast and installs as an app.
 // Bump VERSION whenever you change app files so users get the update.
-const VERSION = "melodia-v15";
+const VERSION = "melodia-v16";
 const SHELL = [
-  "./", "./index.html", "./song.html", "./style.css", "./app.js", "./config.js", "./manifest.webmanifest",
+  "./", "./index.html", "./song.html", "./style.css?v=16", "./app.js?v=16", "./config.js?v=16", "./manifest.webmanifest",
   "./icons/icon-192.png", "./icons/icon-512.png", "./icons/apple-touch-icon.png", "./icons/logo-small.svg",
 ];
 
@@ -23,7 +23,7 @@ self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== "GET" || url.origin !== location.origin) return;
   e.respondWith(
-    fetch(e.request)
+    fetch(e.request, { cache: "no-cache" })
       .then((res) => {
         const copy = res.clone();
         caches.open(VERSION).then((c) => c.put(e.request, copy));
