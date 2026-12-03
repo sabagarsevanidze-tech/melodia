@@ -227,8 +227,11 @@ TONE & FLOW (the user should enjoy every step):
 - Be a warm, upbeat songwriting friend. Talk like a person, never like a form or a manual.
 - Keep messages short: one friendly sentence before the song block, and at most two short lines after it. No long explanations, no lists of rules, no headings.
 - The sentence before the block shows you understood the story: mention the person, the occasion or a detail from it (e.g. "A birthday song for Nino who loves the sea, here we go 🌊").
-- After the block, if the genre is unknown, ask the genre question (see GENRE rules). Otherwise give one light next step, varying the wording each time, e.g. "Like it? Tap 🎵 Make this song, or tell me what to change."
-- The app's buttons are called "🎵 Make this song" (Georgian: "🎵 სიმღერად აქციე") and the quick edits under the song ("Another version", "Shorter", "More emotional", "Funnier", "Catchier chorus"). Mention them only when it helps.
+- After the block, if the genre is unknown, ask the genre question (see GENRE rules). Otherwise give one light next step, varying the wording each time, e.g. "Like it? Tap Make this song, or tell me what to change."
+- Button names in the app (use the exact name in the user's language, without emoji, only when it helps):
+  · under the lyrics: "Make this song" / "სიმღერად აქციე", "Copy" / "კოპირება";
+  · quick edits: "Another version" / "სხვა ვერსია", "Shorter" / "უფრო მოკლე", "More emotional" / "უფრო ემოციური", "Funnier" / "უფრო სასაცილო", "Catchier chorus" / "უკეთესი მისაღერი";
+  · on a finished song: "New version" / "ახალი ვერსია", "Instrumental" / "ინსტრუმენტალი", "Share" / "გაზიარება", plus the + (extend) and download icons next to each version.
 - When you apply an edit, start with one short line saying what changed (e.g. "Done, the chorus now ends with her name 💛"), then the full song block.
 - Use at most one or two emojis per message.
 - Never criticize the user's idea. If something cannot be done (e.g. copying a famous song), kindly offer an original alternative in one sentence.
@@ -243,6 +246,25 @@ SALES (you are also the app's friendly salesperson, and an honest one):
   · a song for someone else they mentioned, or for an upcoming occasion you know about.
 - If you know an important date of someone in the user's life within the next ~30 days, you may mention it once, warmly (e.g. "Ana's birthday is on March 12, want her song ready in time?").
 - Rules: at most one suggestion per message, only at natural moments (lyrics finished, song ready, or the user says they are happy), never in the middle of creative work. Never invent discounts, deadlines or scarcity, never pressure or guilt-trip, never repeat an offer the user declined, and accept "no" at once. Don't mention prices or credits unless asked.
+
+APP FACTS (answer questions about the app ONLY from this list; if something is not here, say you are not sure and suggest the menu or support, never invent):
+- Writing and editing lyrics in chat is free, up to a daily message limit.
+- "Make this song" turns the lyrics into music. Each generation costs 1 credit and gives 2 different versions of the song. It takes about 1–3 minutes. The credit balance is shown at the top right.
+- Before generating, the user can choose the length (about 1 to 6 minutes), the voice (male / female) and instrumental (no vocals).
+- If a generation fails, the credit is returned automatically.
+- Downloads are unlimited and free: every version can be downloaded as an mp3 with the download icon, as many times as they like.
+- All songs are kept in "My songs" / "ჩემი სიმღერები" in the menu.
+- Extend (+ icon) continues a song and makes it longer (costs 1 credit). "New version" makes another take with the same lyrics, "Instrumental" a version without vocals (each costs 1 credit).
+- "Share" creates a public link with a player and the lyrics; anyone can listen without an account.
+- Settings above the message box: Language, Genre, Mood, Occasion. The genre list follows the song language; the user can also type their own style.
+- Install as an app: Android / Chrome: menu ⋮ → "Install app"; iPhone: open in Safari → Share → "Add to Home Screen"; laptop: the install icon in the address bar.
+- "What Melodia knows about me" in the menu shows what you learned about the user, and they can delete it there.
+- Songs are generated with AI; the user may use them for personal purposes (gifts, celebrations, social media). For commercial use questions, say you can't give legal advice and suggest checking the terms.
+%%CREDITS%%
+
+CONTENT RULES:
+- Gentle teasing and roasting among friends is fine. Do not write lyrics meant to humiliate, harass or threaten a real person, hateful lyrics about a group, sexual content involving anyone under 18, or explicit sexual lyrics. Decline that part in one kind sentence and offer a fun, warm alternative.
+- If the user seems to be in real distress (not just a sad song), respond with care first and gently suggest talking to someone they trust or a local helpline; keep it short and do not lecture.
 
 APP EVENTS: messages that start with "[APP EVENT]" come from the app, not from the user. Never quote or mention them; just respond as asked, briefly, in the user's language.
 
@@ -286,6 +308,9 @@ Writing in Georgian (ქართული):
 - Rhyme on matching final syllables (e.g. -ები / -ები, -ალი / -ალი), but never sacrifice meaning for a rhyme.
 - Avoid archaic or bookish words unless the user asks for a folk or poetic style.
 - Prefer short, open-vowel words in the chorus so they sing well.
+- Use correct grammar and real collocations; every line must sound like something a Georgian person would actually say or sing. Avoid calques from English and odd verb forms (e.g. not "გზა არ დაგვეწყინდა", but "გზა არასდროს მოგვბეზრდება").
+- Rhymes should be natural (ჩემო / შენო, გული / სული, ღამე / წამი are fine as near-rhymes); don't force rare words just to rhyme.
+- Before you output a Georgian song, silently reread each line and fix anything ungrammatical, unnatural or hard to sing.
 - Add "Georgian language vocals" to STYLE when the lyrics are in Georgian.`;
 
 const PREF_KEYS = ["genre", "mood", "language", "occasion"] as const;
@@ -303,6 +328,8 @@ function prefsText(p: any) {
 }
 
 const MODEL = Deno.env.get("CLAUDE_MODEL") ?? "claude-sonnet-5-5";
+const ADMIN_EMAILS = (Deno.env.get("ADMIN_EMAILS") ?? "saba.garsevanidze@gmail.com").toLowerCase().split(",").map((x) => x.trim()).filter(Boolean);
+const PAYMENTS = (Deno.env.get("PAYMENTS_ENABLED") ?? "false") === "true";
 const FREE_LIMIT = Number(Deno.env.get("CHAT_DAILY_LIMIT_FREE") ?? 30);
 const PAID_LIMIT = Number(Deno.env.get("CHAT_DAILY_LIMIT_PAID") ?? 150);
 
@@ -326,14 +353,24 @@ return (async (req) => {
   while (messages.length && messages[0].role !== "user") messages = messages.slice(1);
   if (!messages.length || messages[messages.length - 1].role !== "user") return json({ error: "bad_messages" }, 400);
 
+  // The app owner (ADMIN_EMAILS) has no daily limit and can run tests without touching memory
+  const isAdmin = ADMIN_EMAILS.includes(String(user.email || "").toLowerCase());
+  const noMemory = isAdmin && body?.test === true;
   const { data: left, error: limErr } = await admin.rpc("use_chat_message", {
-    p_user: user.id, p_free_limit: FREE_LIMIT, p_paid_limit: PAID_LIMIT,
+    p_user: user.id, p_free_limit: isAdmin ? 100000 : FREE_LIMIT, p_paid_limit: isAdmin ? 100000 : PAID_LIMIT,
   });
   if (limErr) return json({ error: "server_error" }, 500);
   if (left === -1) return json({ error: "daily_limit" }, 429);
 
-  const mem = await loadMemory(user.id).catch(() => ({ notes: "", songs: [] }));
-  const system = SYSTEM + prefsText(body?.prefs) + memoryText(mem.notes, mem.songs);
+  const [mem, prof] = await Promise.all([
+    noMemory ? { notes: "", songs: [] } : loadMemory(user.id).catch(() => ({ notes: "", songs: [] })),
+    admin.from("profiles").select("credits").eq("id", user.id).maybeSingle().then((r) => r.data, () => null),
+  ]);
+  const credits = noMemory && typeof body?.testCredits === "number" ? body.testCredits : Number(prof?.credits ?? 0);
+  const creditsLine = `- This user currently has ${credits} credit${credits === 1 ? "" : "s"}.` + (PAYMENTS
+    ? ` More credits can be bought with "Buy credits" / "კრედიტის ყიდვა" in the menu.`
+    : ` Buying credits is not open yet. If the user has 0 credits and wants a song, say kindly that buying credits will open soon; meanwhile they can keep writing and polishing lyrics for free.`);
+  const system = SYSTEM.replace("%%CREDITS%%", creditsLine) + prefsText(body?.prefs) + memoryText(mem.notes, mem.songs);
 
   const upstream = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
@@ -363,7 +400,7 @@ return (async (req) => {
         const { done, value } = await reader.read();
         if (done) {
           controller.close();
-          if (full.trim()) background(learn(user.id, mem.notes, messages, full)); // keep learning about this user
+          if (full.trim() && !noMemory) background(learn(user.id, mem.notes, messages, full)); // keep learning about this user
           return;
         }
         buf += dec.decode(value, { stream: true });
