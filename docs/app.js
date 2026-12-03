@@ -364,7 +364,7 @@ function renderMain() {
   $("#h-title").textContent = chat?.title || (C.APP_NAME || "Melodia");
   if (!chat || !chat.messages.length) {
     sc.innerHTML = `<div class="empty fade-in">
-      <img src="icons/logo-small.svg" alt="" />
+      <img src="icons/logo-medium.svg" alt="" />
       <h2>${t("emptyTitle")}</h2>
       <p class="muted">${t("emptyText")}</p>
       <div class="chips">${["s1", "s2", "s3", "s4"].map((k) => `<button class="chip" data-act="suggest">${esc(t(k))}</button>`).join("")}</div>
