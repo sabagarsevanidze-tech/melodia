@@ -1,8 +1,8 @@
 // Melodia service worker — caches the app shell so it opens fast and installs as an app.
 // Bump VERSION whenever you change app files so users get the update.
-const VERSION = "melodia-v32";
+const VERSION = "melodia-v33";
 const SHELL = [
-  "./", "./index.html", "./song.html", "./style.css?v=32", "./app.js?v=32", "./config.js?v=32", "./manifest.webmanifest",
+  "./", "./index.html", "./song.html", "./style.css?v=33", "./app.js?v=33", "./config.js?v=33", "./manifest.webmanifest",
   "./icons/icon-192.png", "./icons/icon-512.png", "./icons/apple-touch-icon.png", "./icons/logo-small.svg",
 ];
 

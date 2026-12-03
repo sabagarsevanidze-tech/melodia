@@ -1878,7 +1878,7 @@ async function start() {
   S.cur = S.chats[0]?.id || null;
   renderApp();
   await Promise.all([refreshCredits(), loadSongs(), loadVoice().then((v) => { if (v?.ready) renderApp(); if (["validating", "creating"].includes(v?.status)) voicePoll(); }).catch(() => {})]);
-  if (S.view === "library") renderMain();
+  if (!S.streaming) renderMain(); // songs arrive after the first paint: redraw so the chat shows its song cards too
 }
 
 async function boot() {
