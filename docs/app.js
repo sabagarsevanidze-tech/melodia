@@ -47,7 +47,7 @@ const T = {
     kCost: (n) => `Costs ${n} credit${n === 1 ? "" : "s"} once for this version, then it's free forever.`, kMake: "Make karaoke",
     kPrepTitle: "Making your karaoke", kSteps: ["Taking the vocals out…", "Separating the music…", "Syncing the lyrics…", "Almost ready…"], kHide: "Hide",
     kPreparing2: "Usually 1–2 minutes. You can hide this, we'll tell you when it's ready.", kReady: (ti) => `Karaoke for "${ti}" is ready!`, kOpen: "Open",
-    kVocals: "Vocals", kNoVox: "Without vocals", kWithVox: "With vocals", kNoTiming: "Word timing isn't available for this version, the lyrics follow the song roughly.",
+    kVocals: "Vocals", kNoVox: "Without vocals", kWithVox: "With vocals", kSync: "Lyrics timing:", kEarlier: "earlier", kLater: "later", kSec: "s", kNoTiming: "Word timing isn't available for this version, the lyrics follow the song roughly.",
     kFailed: "Couldn't make the karaoke this time. Your credit was returned.", kRetry: "Try again", kTap: "Press play and sing!",
     editBtn: "Edit lyrics", editTitle: "Edit the lyrics", editHint: "Change any line yourself, or tell Melodia what to change. Then make a new version (1 credit).",
     editAskLabel: "Want Melodia to help?", editAskPh: "e.g. make the second verse funnier, add her name to the chorus",
@@ -95,7 +95,7 @@ const T = {
     kCost: (n) => `ამ ვერსიისთვის ერთჯერადად ${n} კრედიტი ღირს, მერე სამუდამოდ უფასოა.`, kMake: "კარაოკეს შექმნა",
     kPrepTitle: "კარაოკე მზადდება", kSteps: ["ვოკალს ვაშორებ…", "მუსიკას ვყოფ…", "ტექსტს ვასინქრონებ…", "თითქმის მზადაა…"], kHide: "დამალვა",
     kPreparing2: "ჩვეულებრივ 1–2 წუთი სჭირდება. შეგიძლია დამალო, მზად რომ იქნება გეტყვი.", kReady: (ti) => `„${ti}“-ის კარაოკე მზადაა!`, kOpen: "გახსნა",
-    kVocals: "ვოკალი", kNoVox: "ვოკალის გარეშე", kWithVox: "ვოკალით", kNoTiming: "ამ ვერსიისთვის სიტყვების ზუსტი დრო მიუწვდომელია, ტექსტი სიმღერას დაახლოებით მიჰყვება.",
+    kVocals: "ვოკალი", kNoVox: "ვოკალის გარეშე", kWithVox: "ვოკალით", kSync: "ტექსტის დრო:", kEarlier: "ადრე", kLater: "გვიან", kSec: "წმ", kNoTiming: "ამ ვერსიისთვის სიტყვების ზუსტი დრო მიუწვდომელია, ტექსტი სიმღერას დაახლოებით მიჰყვება.",
     kFailed: "კარაოკე ამჯერად ვერ შეიქმნა. კრედიტი დაგიბრუნდა.", kRetry: "თავიდან ცდა", kTap: "დააჭირე დაკვრას და იმღერე!",
     editBtn: "ტექსტის შეცვლა", editTitle: "ტექსტის შეცვლა", editHint: "ნებისმიერი ხაზი თავად შეცვალე, ან უთხარი Melodia-ს რა შეცვალოს. მერე შექმენი ახალი ვერსია (1 კრედიტი).",
     editAskLabel: "გინდა Melodia დაგეხმაროს?", editAskPh: "მაგ. მეორე კუპლეტი უფრო სასაცილო გახადე, მისაღერში მისი სახელი ჩასვი",
@@ -871,7 +871,7 @@ function openEdit(songId) {
 }
 
 // ───────────────────────── Karaoke ─────────────────────────
-const K = { el: null, audio: new Audio(), raf: 0, lines: [], d: -2, songId: null, n: 0, vocals: false, src: null, polls: {}, sheet: null };
+const K = { off: Number(store.get("melodia.kOffset") ?? 0.15) || 0, el: null, audio: new Audio(), raf: 0, lines: [], d: -2, songId: null, n: 0, vocals: false, src: null, polls: {}, sheet: null };
 const KFAIL = ["CREATE_TASK_FAILED", "GENERATE_AUDIO_FAILED", "CALLBACK_EXCEPTION", "FAILED_TIMEOUT"];
 const kKey = (id, n) => `${id}:${n}`;
 
@@ -899,11 +899,16 @@ function karaokeLines(words, lyrics, duration) {
     for (let i = 0; i < flat.length; i++) {
       if (flat[i].ok) continue;
       let j = i; while (j < flat.length && !flat[j].ok) j++;
-      const from = i > 0 ? flat[i - 1].e : 0;
-      const run = flat.slice(i, j); const chars = run.reduce((a, w) => a + w.w.length + 1, 0);
-      const to = j < flat.length ? flat[j].s : from + chars * 0.09;
+      // put the words right before the next well-timed word, at a natural singing pace
+      // (not spread over an instrumental break, which made them light up too early)
+      const run = flat.slice(i, j);
+      const natural = run.reduce((a, w) => a + 0.14 + w.w.length * 0.07, 0);
+      const prevEnd = i > 0 ? flat[i - 1].e : 0;
+      const to = j < flat.length ? flat[j].s : prevEnd + natural;
+      const from = Math.max(prevEnd, to - natural);
+      const span = Math.max(0.1, to - from);
       let tm = from;
-      run.forEach((w) => { const d = ((to - from) * (w.w.length + 1)) / chars; w.s = tm; w.e = tm + d; tm += d; });
+      run.forEach((w) => { const d = (span * (0.14 + w.w.length * 0.07)) / natural; w.s = tm; w.e = tm + d; tm += d; });
       i = j;
     }
   } else {
@@ -1031,8 +1036,15 @@ function karaokeScreen(songId, n, k) {
       <button class="play big" id="kara-play" aria-label="${t("play")}">${ic("play")}</button>
       <div class="seek"><span id="kara-cur">0:00</span><input type="range" id="kara-seek" min="0" max="1000" value="0" /><span id="kara-dur">${tr.duration ? fmtDur(tr.duration) : ""}</span></div>
       <div class="seg" role="group"><button class="on" data-vox="0">${t("kNoVox")}</button><button data-vox="1">${t("kWithVox")}</button></div>
-    </div>`;
+    </div>
+    <div class="kara-sync"><span>${t("kSync")}</span><button data-sync="-1" aria-label="${t("kEarlier")}">− ${t("kEarlier")}</button><b id="ksv"></b><button data-sync="1" aria-label="${t("kLater")}">${t("kLater")} +</button></div>`;
   document.body.appendChild(K.el);
+  const showOff = () => { $("#ksv").textContent = `${K.off > 0 ? "+" : ""}${K.off.toFixed(2)}${t("kSec")}`; };
+  showOff();
+  K.el.querySelectorAll("[data-sync]").forEach((b) => b.onclick = () => {
+    K.off = Math.round((K.off + 0.05 * +b.dataset.sync) * 100) / 100; K.off = Math.max(-1, Math.min(1.5, K.off));
+    store.set("melodia.kOffset", K.off); showOff(); K.d = -2;
+  });
   $("#kara-play").onclick = () => K.audio.paused ? K.audio.play().catch(() => {}) : K.audio.pause();
   $("#kara-seek").oninput = (e) => { if (K.audio.duration) K.audio.currentTime = (e.target.value / 1000) * K.audio.duration; };
   K.el.querySelectorAll(".seg button").forEach((b) => b.onclick = () => {
@@ -1048,7 +1060,7 @@ function karaokeScreen(songId, n, k) {
   const lineText = (l) => (l ? l.ws.map((w) => esc(w.w)).join(" ") : "");
   const tick = () => {
     if (!K.el) return;
-    const tm = K.audio.currentTime, L = K.lines;
+    const tm = K.audio.currentTime - K.off, L = K.lines;
     // which line to show: the one being sung, or the next one once the previous has finished
     let i = -1; for (let j = 0; j < L.length; j++) if (L[j].s <= tm + 0.25) i = j; else break;
     let d = i < 0 ? 0 : i;
@@ -1071,9 +1083,9 @@ function karaokeScreen(songId, n, k) {
     const showCount = cl && wait > 0 && wait <= 3.2 && cl.s - prevEnd > 3.5;
     const kc = $("#kc"); kc.classList.toggle("on", !!showCount);
     if (showCount) kc.querySelectorAll("i").forEach((dot, j) => dot.classList.toggle("off", j >= Math.ceil(wait)));
-    $("#kara-cur").textContent = fmtDur(tm);
+    $("#kara-cur").textContent = fmtDur(K.audio.currentTime);
     const sk = $("#kara-seek");
-    if (sk && isFinite(K.audio.duration) && K.audio.duration) { if (document.activeElement !== sk) sk.value = (tm / K.audio.duration) * 1000; sk.style.setProperty("--p", `${(tm / K.audio.duration) * 100}%`); }
+    if (sk && isFinite(K.audio.duration) && K.audio.duration) { const at = K.audio.currentTime; if (document.activeElement !== sk) sk.value = (at / K.audio.duration) * 1000; sk.style.setProperty("--p", `${(at / K.audio.duration) * 100}%`); }
     K.raf = requestAnimationFrame(tick);
   };
   cancelAnimationFrame(K.raf); K.raf = requestAnimationFrame(tick);
