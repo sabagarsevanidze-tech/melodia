@@ -195,7 +195,7 @@ async function learn(userId: string, oldNotes: string, messages: any[], reply: s
         "content-type": "application/json",
       },
       body: JSON.stringify({
-        model: MEMORY_MODEL, max_tokens: 700, system: LEARN_PROMPT,
+        model: MEMORY_MODEL, max_tokens: 2000, system: LEARN_PROMPT,
         messages: [{
           role: "user",
           content: `CURRENT PROFILE:\n${oldNotes || "(empty)"}\n\nLATEST EXCHANGE:\n${recent}\n\nSONGWRITER: ${reply.slice(0, 2500)}`,
@@ -342,7 +342,7 @@ return (async (req) => {
       "anthropic-version": "2023-06-01",
       "content-type": "application/json",
     },
-    body: JSON.stringify({ model: MODEL, max_tokens: 2000, system, messages, stream: true }),
+    body: JSON.stringify({ model: MODEL, max_tokens: 8000, system, messages, stream: true }),
   });
   if (!upstream.ok || !upstream.body) {
     console.error("claude error", upstream.status, await upstream.text().catch(() => ""));
