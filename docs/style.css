@@ -323,3 +323,11 @@ label.field { display: block; margin: 14px 0 6px; font-size: 13px; color: var(--
 .kara-foot .seek { flex: 1; }
 .kara-toggle { display: flex; align-items: center; gap: 7px; font-size: 13.5px; color: var(--muted); white-space: nowrap; }
 .kara-toggle input { accent-color: var(--accent); width: 18px; height: 18px; }
+.seg { display: inline-flex; background: var(--bg); border: 1px solid var(--line); border-radius: 999px; padding: 3px; flex-shrink: 0; }
+.seg button { border: 0; background: transparent; color: var(--muted); font-size: 13px; font-weight: 600; padding: 7px 12px; border-radius: 999px; white-space: nowrap; }
+.seg button.on { background: var(--accent); color: var(--accent-ink); }
+/* filled progress bars */
+.seek input[type=range] { -webkit-appearance: none; appearance: none; height: 4px; border-radius: 4px; background: linear-gradient(to right, var(--accent) var(--p, 0%), var(--line-2) var(--p, 0%)); }
+.seek input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; border-radius: 50%; background: var(--accent); border: 0; }
+.seek input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; background: var(--accent); border: 0; }
+@media (max-width: 820px) { .kara-foot { flex-wrap: wrap; } .kara-foot .seek { order: 3; flex-basis: 100%; } .kara-foot .seg { margin-left: auto; } }

@@ -43,10 +43,10 @@ const T = {
     memEmpty: "Nothing yet. Melodia learns as you create songs together.", memForget: "Forget everything", memForgetSure: "Yes, erase it", memGone: "Done, Melodia forgot everything about you.",
     delete: "Delete", demoDl: "Download works in the real app — this is a demo.",
     regen: "New version", instr: "Instrumental", extend: "Extend", share: "Share", play: "Play", pause: "Pause",
-    karaoke: "Karaoke", kIntro: "We'll take the vocals out and show the lyrics in time with the music, so you can sing along.",
+    karaoke: "Karaoke", kIntro: "Sing along with the lyrics in time with the music: without vocals like real karaoke, or with the original vocals to learn the song.",
     kCost: (n) => `Costs ${n} credit${n === 1 ? "" : "s"} once for this version, then it's free forever.`, kMake: "Make karaoke",
     kPreparing: "Taking the vocals out…", kPreparing2: "Usually 1–2 minutes. You can close this and come back.",
-    kVocals: "Vocals", kNoTiming: "Word timing isn't available for this version, the lyrics follow the song roughly.",
+    kVocals: "Vocals", kNoVox: "Without vocals", kWithVox: "With vocals", kNoTiming: "Word timing isn't available for this version, the lyrics follow the song roughly.",
     kFailed: "Couldn't make the karaoke this time. Your credit was returned.", kRetry: "Try again", kTap: "Press play and sing!",
     editBtn: "Edit lyrics", editTitle: "Edit the lyrics", editHint: "Change any line yourself, or tell Melodia what to change. Then make a new version (1 credit).",
     editAskLabel: "Want Melodia to help?", editAskPh: "e.g. make the second verse funnier, add her name to the chorus",
@@ -90,10 +90,10 @@ const T = {
     memEmpty: "ჯერ არაფერი. Melodia ერთად შექმნილი სიმღერებიდან სწავლობს.", memForget: "ყველაფრის დავიწყება", memForgetSure: "დიახ, წაშალე", memGone: "მზადაა, Melodia-მ შენზე ყველაფერი დაივიწყა.",
     delete: "წაშლა", demoDl: "ჩამოტვირთვა ნამდვილ აპში იმუშავებს — ეს დემოა.",
     regen: "ახალი ვერსია", instr: "ინსტრუმენტალი", extend: "გაგრძელება", share: "გაზიარება", play: "დაკვრა", pause: "პაუზა",
-    karaoke: "კარაოკე", kIntro: "სიმღერიდან ვოკალს ამოვიღებთ და ტექსტს მუსიკასთან ერთად, დროში გაჩვენებთ, რომ თავად იმღერო.",
+    karaoke: "კარაოკე", kIntro: "იმღერე ტექსტთან ერთად, რომელიც მუსიკას დროში მიჰყვება: ვოკალის გარეშე, როგორც ნამდვილ კარაოკეში, ან ორიგინალი ვოკალით, სიმღერის სასწავლად.",
     kCost: (n) => `ამ ვერსიისთვის ერთჯერადად ${n} კრედიტი ღირს, მერე სამუდამოდ უფასოა.`, kMake: "კარაოკეს შექმნა",
     kPreparing: "ვოკალს ვაშორებ…", kPreparing2: "ჩვეულებრივ 1–2 წუთი სჭირდება. შეგიძლია დახურო და მერე დაბრუნდე.",
-    kVocals: "ვოკალი", kNoTiming: "ამ ვერსიისთვის სიტყვების ზუსტი დრო მიუწვდომელია, ტექსტი სიმღერას დაახლოებით მიჰყვება.",
+    kVocals: "ვოკალი", kNoVox: "ვოკალის გარეშე", kWithVox: "ვოკალით", kNoTiming: "ამ ვერსიისთვის სიტყვების ზუსტი დრო მიუწვდომელია, ტექსტი სიმღერას დაახლოებით მიჰყვება.",
     kFailed: "კარაოკე ამჯერად ვერ შეიქმნა. კრედიტი დაგიბრუნდა.", kRetry: "თავიდან ცდა", kTap: "დააჭირე დაკვრას და იმღერე!",
     editBtn: "ტექსტის შეცვლა", editTitle: "ტექსტის შეცვლა", editHint: "ნებისმიერი ხაზი თავად შეცვალე, ან უთხარი Melodia-ს რა შეცვალოს. მერე შექმენი ახალი ვერსია (1 კრედიტი).",
     editAskLabel: "გინდა Melodia დაგეხმაროს?", editAskPh: "მაგ. მეორე კუპლეტი უფრო სასაცილო გახადე, მისაღერში მისი სახელი ჩასვი",
@@ -697,11 +697,14 @@ function syncPlayState() {
 audio.addEventListener("play", syncPlayState);
 audio.addEventListener("pause", syncPlayState);
 audio.addEventListener("ended", syncPlayState);
-audio.addEventListener("timeupdate", () => {
-  const seek = $("#p-seek"); if (!seek || !audio.duration) return;
-  seek.value = Math.round((audio.currentTime / audio.duration) * 1000);
+function paintProgress() {
+  const seek = $("#p-seek"); if (!seek || !isFinite(audio.duration) || !audio.duration) return;
+  if (document.activeElement !== seek) seek.value = Math.round((audio.currentTime / audio.duration) * 1000);
+  seek.style.setProperty("--p", `${(audio.currentTime / audio.duration) * 100}%`);
   $("#p-cur").textContent = fmtDur(audio.currentTime); $("#p-dur").textContent = fmtDur(audio.duration);
-});
+}
+audio.addEventListener("timeupdate", paintProgress);
+(function loop() { if (!audio.paused) paintProgress(); requestAnimationFrame(loop); })();
 
 // ───────────────────────── Chat ─────────────────────────
 async function send(textArg, opts = {}) {
@@ -945,10 +948,16 @@ function karaokeReady(k) {
   const foot = $("#kara-foot"); foot.classList.remove("hidden");
   foot.innerHTML = `<button class="play big" id="kara-play" aria-label="${t("play")}">${ic("play")}</button>
     <div class="seek"><span id="kara-cur">0:00</span><input type="range" id="kara-seek" min="0" max="1000" value="0" /><span id="kara-dur">${tr.duration ? fmtDur(tr.duration) : ""}</span></div>
-    <label class="kara-toggle"><input type="checkbox" id="kara-vox" /> ${t("kVocals")}</label>`;
+    <div class="seg" role="group"><button class="on" data-vox="0">${t("kNoVox")}</button><button data-vox="1">${t("kWithVox")}</button></div>`;
   $("#kara-play").onclick = () => K.audio.paused ? K.audio.play().catch(() => {}) : K.audio.pause();
   $("#kara-seek").oninput = (e) => { if (K.audio.duration) K.audio.currentTime = (e.target.value / 1000) * K.audio.duration; };
-  $("#kara-vox").onchange = (e) => { const tm = K.audio.currentTime, playing = !K.audio.paused; K.audio.src = e.target.checked ? K.src.vocal : K.src.inst; K.audio.currentTime = tm; if (playing) K.audio.play().catch(() => {}); };
+  K.el.querySelectorAll(".seg button").forEach((b) => b.onclick = () => {
+    const vox = b.dataset.vox === "1"; if (vox === K.vocals) return; K.vocals = vox;
+    K.el.querySelectorAll(".seg button").forEach((x) => x.classList.toggle("on", x === b));
+    const tm = K.audio.currentTime, playing = !K.audio.paused;
+    K.audio.src = vox ? K.src.vocal : K.src.inst;
+    K.audio.addEventListener("loadedmetadata", () => { K.audio.currentTime = tm; if (playing) K.audio.play().catch(() => {}); }, { once: true });
+  });
   K.audio.onplay = K.audio.onpause = () => { const b = $("#kara-play"); if (b) b.innerHTML = ic(K.audio.paused ? "play" : "pause"); };
   K.audio.onloadedmetadata = () => { const d = $("#kara-dur"); if (d) d.textContent = fmtDur(K.audio.duration); };
   const tick = () => {
@@ -963,7 +972,7 @@ function karaokeReady(k) {
     }
     if (i >= 0) K.el.querySelectorAll(`.kl[data-i="${i}"] span`).forEach((sp, j) => sp.classList.toggle("on", K.lines[i].ws[j].s <= tm));
     const c = $("#kara-cur"); if (c) c.textContent = fmtDur(tm);
-    const sk = $("#kara-seek"); if (sk && K.audio.duration && document.activeElement !== sk) sk.value = (tm / K.audio.duration) * 1000;
+    const sk = $("#kara-seek"); if (sk && isFinite(K.audio.duration) && K.audio.duration) { if (document.activeElement !== sk) sk.value = (tm / K.audio.duration) * 1000; sk.style.setProperty("--p", `${(tm / K.audio.duration) * 100}%`); }
     K.raf = requestAnimationFrame(tick);
   };
   cancelAnimationFrame(K.raf); K.raf = requestAnimationFrame(tick);
