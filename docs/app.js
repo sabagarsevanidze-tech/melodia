@@ -43,6 +43,11 @@ const T = {
     memEmpty: "Nothing yet. Melodia learns as you create songs together.", memForget: "Forget everything", memForgetSure: "Yes, erase it", memGone: "Done, Melodia forgot everything about you.",
     delete: "Delete", demoDl: "Download works in the real app — this is a demo.",
     regen: "New version", instr: "Instrumental", extend: "Extend", share: "Share", play: "Play", pause: "Pause",
+    karaoke: "Karaoke", kIntro: "We'll take the vocals out and show the lyrics in time with the music, so you can sing along.",
+    kCost: (n) => `Costs ${n} credit${n === 1 ? "" : "s"} once for this version, then it's free forever.`, kMake: "Make karaoke",
+    kPreparing: "Taking the vocals out…", kPreparing2: "Usually 1–2 minutes. You can close this and come back.",
+    kVocals: "Vocals", kNoTiming: "Word timing isn't available for this version, the lyrics follow the song roughly.",
+    kFailed: "Couldn't make the karaoke this time. Your credit was returned.", kRetry: "Try again", kTap: "Press play and sing!",
     editBtn: "Edit lyrics", editTitle: "Edit the lyrics", editHint: "Change any line yourself, or tell Melodia what to change. Then make a new version (1 credit).",
     editAskLabel: "Want Melodia to help?", editAskPh: "e.g. make the second verse funnier, add her name to the chorus",
     editAsk: "Ask Melodia", editMake: "Make new version", editAskMsg: (req, ly) => `${req}\n\nHere are my current lyrics (with my own edits):\n\n${ly}`,
@@ -85,6 +90,11 @@ const T = {
     memEmpty: "ჯერ არაფერი. Melodia ერთად შექმნილი სიმღერებიდან სწავლობს.", memForget: "ყველაფრის დავიწყება", memForgetSure: "დიახ, წაშალე", memGone: "მზადაა, Melodia-მ შენზე ყველაფერი დაივიწყა.",
     delete: "წაშლა", demoDl: "ჩამოტვირთვა ნამდვილ აპში იმუშავებს — ეს დემოა.",
     regen: "ახალი ვერსია", instr: "ინსტრუმენტალი", extend: "გაგრძელება", share: "გაზიარება", play: "დაკვრა", pause: "პაუზა",
+    karaoke: "კარაოკე", kIntro: "სიმღერიდან ვოკალს ამოვიღებთ და ტექსტს მუსიკასთან ერთად, დროში გაჩვენებთ, რომ თავად იმღერო.",
+    kCost: (n) => `ამ ვერსიისთვის ერთჯერადად ${n} კრედიტი ღირს, მერე სამუდამოდ უფასოა.`, kMake: "კარაოკეს შექმნა",
+    kPreparing: "ვოკალს ვაშორებ…", kPreparing2: "ჩვეულებრივ 1–2 წუთი სჭირდება. შეგიძლია დახურო და მერე დაბრუნდე.",
+    kVocals: "ვოკალი", kNoTiming: "ამ ვერსიისთვის სიტყვების ზუსტი დრო მიუწვდომელია, ტექსტი სიმღერას დაახლოებით მიჰყვება.",
+    kFailed: "კარაოკე ამჯერად ვერ შეიქმნა. კრედიტი დაგიბრუნდა.", kRetry: "თავიდან ცდა", kTap: "დააჭირე დაკვრას და იმღერე!",
     editBtn: "ტექსტის შეცვლა", editTitle: "ტექსტის შეცვლა", editHint: "ნებისმიერი ხაზი თავად შეცვალე, ან უთხარი Melodia-ს რა შეცვალოს. მერე შექმენი ახალი ვერსია (1 კრედიტი).",
     editAskLabel: "გინდა Melodia დაგეხმაროს?", editAskPh: "მაგ. მეორე კუპლეტი უფრო სასაცილო გახადე, მისაღერში მისი სახელი ჩასვი",
     editAsk: "Melodia-ს თხოვნა", editMake: "ახალი ვერსიის შექმნა", editAskMsg: (req, ly) => `${req}\n\nაი ჩემი ახლანდელი ტექსტი (ჩემი ცვლილებებით):\n\n${ly}`,
@@ -219,6 +229,7 @@ const ICONS = {
   memory: '<path d="M12 3a6 6 0 0 0-6 6c0 2.3 1.2 3.7 2.4 4.8.8.7 1.1 1.5 1.1 2.4V18h5v-1.8c0-.9.4-1.7 1.1-2.4C16.8 12.7 18 11.3 18 9a6 6 0 0 0-6-6z"/><path d="M10 21h4"/>',
   install: '<path d="M12 3v11M7.5 9.5 12 14l4.5-4.5"/><rect x="4" y="16" width="16" height="5" rx="1.5"/>',
   star: '<path d="M12 3.5l2.6 5.3 5.9.9-4.25 4.1 1 5.8L12 16.9l-5.25 2.7 1-5.8L3.5 9.7l5.9-.9z"/>',
+  mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/>',
   edit: '<path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>',
   sparkle: '<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z"/>',
   chevron: '<path d="M7 10l5 5 5-5"/>',
@@ -620,6 +631,7 @@ function renderSongCard(id) {
       <div class="track">
         <button class="play ${isPlaying(n) ? "on" : ""}" data-act="play" data-song="${id}" data-n="${n}" aria-label="${t("play")}">${ic(isPlaying(n) ? "pause" : "play")}</button>
         <div class="tinfo"><b>v${n + 1}</b> <span class="muted">${tr.duration ? fmtDur(tr.duration) : ""}</span></div>
+        ${done && !s.instrumental ? `<button class="icon-btn sm" data-act="karaoke" data-song="${id}" data-n="${n}" title="${t("karaoke")}" aria-label="${t("karaoke")}">${ic("mic")}</button>` : ""}
         ${tr.path || tr.audio ? `<button class="icon-btn sm" data-act="dl" data-song="${id}" data-n="${n}" title="${t("download")}" aria-label="${t("download")}">${ic("download")}</button>` : ""}
       </div>`).join("")}</div>` : ""}
     ${done && S.view !== "library" ? `<div class="small ready-note">${t("readyNote")}</div>` : ""}
@@ -853,6 +865,110 @@ function openEdit(songId) {
   };
 }
 
+// ───────────────────────── Karaoke ─────────────────────────
+const K = { el: null, audio: new Audio(), raf: 0, lines: [], cur: -1, timer: 0, vocals: false, songId: null, n: 0 };
+function karaokeLines(words, lyrics, duration) {
+  const lines = []; let line = [];
+  const push = () => { if (line.length) lines.push(line); line = []; };
+  if (words.length) {
+    let inTag = false; // section tags like [Verse 1] can be split over several words
+    for (const w of words) {
+      String(w.w).split("\n").forEach((part, i) => {
+        if (i > 0) push();
+        let txt = "";
+        for (const ch of part) { if (ch === "[") inTag = true; else if (ch === "]") inTag = false; else if (!inTag) txt += ch; }
+        txt = txt.trim();
+        if (txt) line.push({ w: txt, s: w.s, e: w.e });
+      });
+    }
+    push();
+  } else {
+    // no timing: spread the lyric lines evenly over the song
+    const ls = String(lyrics || "").split("\n").map((x) => x.replace(/\[[^\]]*\]/g, "").trim()).filter(Boolean);
+    const step = (duration || 180) / Math.max(ls.length, 1);
+    ls.forEach((l, i) => { const ws = l.split(/\s+/); ws.forEach((w, j) => line.push({ w, s: i * step + (j * step) / ws.length, e: i * step + ((j + 1) * step) / ws.length })); push(); });
+  }
+  return lines.map((ws) => ({ ws, s: ws[0].s, e: ws[ws.length - 1].e }));
+}
+function closeKaraoke() {
+  K.audio.pause(); cancelAnimationFrame(K.raf); clearTimeout(K.timer);
+  K.el?.remove(); K.el = null; K.songId = null;
+}
+async function openKaraoke(songId, n) {
+  const s = S.songs[songId]; if (!s) return;
+  audio.pause(); syncPlayState();
+  closeKaraoke();
+  K.songId = songId; K.n = n; K.vocals = false;
+  K.el = document.createElement("div"); K.el.className = "kara";
+  K.el.innerHTML = `<div class="kara-head"><div class="kara-t"><span class="kara-badge">${ic("mic")} ${t("karaoke")}</span><b>${esc(s.title || "")}</b> <span class="muted">v${n + 1}</span></div>
+    <button class="icon-btn" data-act="kara-close" aria-label="Close">${ic("close")}</button></div>
+    <div class="kara-body" id="kara-body"><div class="kara-msg"><div class="dots"><i></i><i></i><i></i></div></div></div>
+    <div class="kara-foot hidden" id="kara-foot"></div>`;
+  document.body.appendChild(K.el);
+  await karaokeLoad(false);
+}
+async function karaokeLoad(create) {
+  const id = K.songId, n = K.n; if (!id) return;
+  const res = await api("karaoke", { songId: id, n, create }).catch(() => null);
+  if (K.songId !== id) return;
+  if (res && res.status === 402) { closeKaraoke(); toast(t("noCredits")); return openBuy(); }
+  const data = res && res.ok ? await res.json() : null;
+  if (!data) return karaokeMsg(`<p>${t("err")}</p>`);
+  const k = data.karaoke;
+  if (!k) {
+    return karaokeMsg(`<div class="kara-intro">${ic("mic")}<p>${t("kIntro")}</p><p class="small muted">${t("kCost", data.cost)}</p>
+      <button class="btn primary" id="kara-make">${ic("mic")} ${t("kMake")}</button></div>`, () => {
+      $("#kara-make").onclick = (e) => { if (S.credits < data.cost) { closeKaraoke(); toast(t("noCredits")); return openBuy(); } e.target.disabled = true; karaokeLoad(true).then(refreshCredits); };
+    });
+  }
+  if (k.status === "SUCCESS" && k.instrumental) return karaokeReady(k);
+  if (["CREATE_TASK_FAILED", "GENERATE_AUDIO_FAILED", "CALLBACK_EXCEPTION", "FAILED_TIMEOUT"].includes(k.status)) {
+    refreshCredits();
+    return karaokeMsg(`<p>${t("kFailed")}</p><button class="btn ghost" id="kara-retry">${t("kRetry")}</button>`, () => { $("#kara-retry").onclick = () => karaokeLoad(true).then(refreshCredits); });
+  }
+  karaokeMsg(`<div class="kara-intro"><div class="dots"><i></i><i></i><i></i></div><p><b>${t("kPreparing")}</b></p><p class="small muted">${t("kPreparing2")}</p></div>`);
+  K.timer = setTimeout(() => karaokeLoad(false), 5000);
+}
+function karaokeMsg(html, after) {
+  if (!K.el) return;
+  $("#kara-body").innerHTML = `<div class="kara-msg">${html}</div>`; $("#kara-foot").classList.add("hidden");
+  after && after();
+}
+function karaokeReady(k) {
+  const s = S.songs[K.songId]; const tr = s.tracks[K.n];
+  K.lines = karaokeLines(k.words || [], s.lyrics, tr.duration);
+  K.cur = -1;
+  K.src = { inst: k.instrumental, vocal: trackUrl(tr) };
+  K.audio.src = K.src.inst;
+  $("#kara-body").innerHTML = `${k.words?.length ? "" : `<p class="small muted kara-note">${t("kNoTiming")}</p>`}
+    <div class="kara-lines" id="kara-lines"><div class="kara-pad"></div>${K.lines.map((l, i) => `<p class="kl" data-i="${i}">${l.ws.map((w) => `<span>${esc(w.w)}</span>`).join(" ")}</p>`).join("")}<div class="kara-pad"></div></div>`;
+  const foot = $("#kara-foot"); foot.classList.remove("hidden");
+  foot.innerHTML = `<button class="play big" id="kara-play" aria-label="${t("play")}">${ic("play")}</button>
+    <div class="seek"><span id="kara-cur">0:00</span><input type="range" id="kara-seek" min="0" max="1000" value="0" /><span id="kara-dur">${tr.duration ? fmtDur(tr.duration) : ""}</span></div>
+    <label class="kara-toggle"><input type="checkbox" id="kara-vox" /> ${t("kVocals")}</label>`;
+  $("#kara-play").onclick = () => K.audio.paused ? K.audio.play().catch(() => {}) : K.audio.pause();
+  $("#kara-seek").oninput = (e) => { if (K.audio.duration) K.audio.currentTime = (e.target.value / 1000) * K.audio.duration; };
+  $("#kara-vox").onchange = (e) => { const tm = K.audio.currentTime, playing = !K.audio.paused; K.audio.src = e.target.checked ? K.src.vocal : K.src.inst; K.audio.currentTime = tm; if (playing) K.audio.play().catch(() => {}); };
+  K.audio.onplay = K.audio.onpause = () => { const b = $("#kara-play"); if (b) b.innerHTML = ic(K.audio.paused ? "play" : "pause"); };
+  K.audio.onloadedmetadata = () => { const d = $("#kara-dur"); if (d) d.textContent = fmtDur(K.audio.duration); };
+  const tick = () => {
+    if (!K.el) return;
+    const tm = K.audio.currentTime;
+    let i = -1; for (let j = 0; j < K.lines.length; j++) if (K.lines[j].s <= tm + 0.15) i = j; else break;
+    if (i !== K.cur) {
+      K.el.querySelectorAll(".kl").forEach((p, j) => { p.classList.toggle("cur", j === i); p.classList.toggle("past", j < i); });
+      const p = K.el.querySelector(`.kl[data-i="${Math.max(i, 0)}"]`);
+      p?.scrollIntoView({ block: "center", behavior: K.cur === -1 ? "auto" : "smooth" });
+      K.cur = i;
+    }
+    if (i >= 0) K.el.querySelectorAll(`.kl[data-i="${i}"] span`).forEach((sp, j) => sp.classList.toggle("on", K.lines[i].ws[j].s <= tm));
+    const c = $("#kara-cur"); if (c) c.textContent = fmtDur(tm);
+    const sk = $("#kara-seek"); if (sk && K.audio.duration && document.activeElement !== sk) sk.value = (tm / K.audio.duration) * 1000;
+    K.raf = requestAnimationFrame(tick);
+  };
+  cancelAnimationFrame(K.raf); K.raf = requestAnimationFrame(tick);
+}
+
 function openExtend(songId, n) {
   if (needCredit()) return;
   const s = S.songs[songId];
@@ -997,6 +1113,8 @@ document.addEventListener("click", async (e) => {
     case "instr": if (song) openGenerate({ title: `${song.title} (instrumental)`.slice(0, 80), style: song.style, lyrics: "", instrumental: true }, findMessageWithSong(song.id)); break;
     case "extend": openExtend(el.dataset.song, +el.dataset.n); break;
     case "edit": openEdit(el.dataset.song); break;
+    case "kara-close": closeKaraoke(); break;
+    case "karaoke": openKaraoke(el.dataset.song, +el.dataset.n); break;
     case "share": shareSong(el.dataset.song); break;
     case "buy": app?.classList.remove("drawer"); openBuy(); break;
     case "memory": app?.classList.remove("drawer"); openMemory(); break;
@@ -1087,6 +1205,20 @@ async function demoApi(name, body) {
     return ok({ song: s });
   }
   if (name === "share") return ok({ share_id: "demo" });
+  if (name === "karaoke") {
+    S.demoK = S.demoK || {}; const key = body.songId + ":" + body.n; let k = S.demoK[key];
+    if (!k && !body.create) return ok({ karaoke: null, cost: 1 });
+    if (!k || body.create && k.status !== "SUCCESS") {
+      if (S.credits < 1) return new Response("{}", { status: 402 });
+      S.credits -= 1; k = S.demoK[key] = { status: "PENDING", _t: Date.now(), words: [] };
+    }
+    if (k.status === "PENDING" && Date.now() - k._t > 6000) {
+      const s = S.songs[body.songId]; let tt = 0.3; const words = [];
+      for (const l of String(s.lyrics || "").split("\n")) { for (const w of l.split(/\s+/).filter(Boolean)) { words.push({ w, s: tt, e: tt + 0.25 }); tt += 0.3; } if (words.length) words[words.length - 1].w += "\n"; }
+      Object.assign(k, { status: "SUCCESS", instrumental: "demo.wav", words });
+    }
+    return ok({ karaoke: { status: k.status, words: k.words, instrumental: k.instrumental || null }, cost: 1 });
+  }
   return new Response("{}", { status: 404 });
 }
 
