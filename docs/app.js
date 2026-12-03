@@ -46,9 +46,9 @@ const T = {
     myVoice: "My voice", inMyVoice: "In my voice", vTitle: "Songs in your own voice",
     vIntro: "Record yourself singing once, and from then on Melodia can sing any of your songs in your own voice. A perfect personal gift.",
     vPrice: (c, sc) => `Creating your voice: ${c} credits, once. Each song in your voice: ${sc} credits.`,
-    vTips: "Find a quiet place. Sing clearly for 15–30 seconds: any song you know, or the lines below.",
+    vTips: "Find a quiet place and sing (don't speak) the lines below for 15–30 seconds. Only your voice: no music or other voices in the background. Don't use famous songs, Suno rejects them.",
     vConsent: "This is my own voice, and I agree to it being used to sing my songs.",
-    vSampleLines: "Happy birthday to you, happy birthday to you,\nhappy birthday dear friend, happy birthday to you.\nLa la la, la la la, la la la la la…",
+    vSampleLines: "Morning light is on my window, I can hear the city sing,\nevery step is a new story, every day a brand new thing.\nLa la la, la la la, la la la la la…",
     vRec: "Record", vStop: "Stop", vAgain: "Record again", vUse: "Use this recording", vSend: "Send",
     vMin: (n) => `Sing at least ${n} seconds`, vMic: "Please allow the microphone to record your voice.",
     vChecking: "Preparing your check phrase…", vChecking2: "Takes about a minute.",
@@ -114,9 +114,9 @@ const T = {
     myVoice: "ჩემი ხმა", inMyVoice: "ჩემი ხმით", vTitle: "სიმღერები შენი ხმით",
     vIntro: "ერთხელ ჩაიწერე როგორ მღერი და შემდეგ Melodia ნებისმიერ შენს სიმღერას შენი ხმით იმღერებს. იდეალური პირადი საჩუქარია.",
     vPrice: (c, sc) => `ხმის შექმნა: ${c} კრედიტი, ერთჯერადად. ყოველი სიმღერა შენი ხმით: ${sc} კრედიტი.`,
-    vTips: "წყნარ ადგილას იყავი. მკაფიოდ იმღერე 15–30 წამი: ნებისმიერი სიმღერა, რომელიც იცი, ან ქვემოთ მოცემული ხაზები.",
+    vTips: "წყნარ ადგილას იყავი და 15–30 წამი იმღერე (არ ილაპარაკო) ქვემოთ მოცემული სტრიქონები. მხოლოდ შენი ხმა უნდა ისმოდეს: უკან მუსიკა ან სხვისი ხმა არა. ცნობილ სიმღერებს ნუ იმღერებ, Suno მათ არ იღებს.",
     vConsent: "ეს ჩემი საკუთარი ხმაა და ვეთანხმები, რომ ჩემი სიმღერები ამ ხმით შეიქმნას.",
-    vSampleLines: "Happy birthday to you, happy birthday to you,\nhappy birthday dear friend, happy birthday to you.\nლა ლა ლა, ლა ლა ლა, ლა ლა ლა ლა ლა…",
+    vSampleLines: "Morning light is on my window, I can hear the city sing,\nevery step is a new story, every day a brand new thing.\nლა ლა ლა, ლა ლა ლა, ლა ლა ლა ლა ლა…",
     vRec: "ჩაწერა", vStop: "გაჩერება", vAgain: "თავიდან ჩაწერა", vUse: "ამ ჩანაწერის გამოყენება", vSend: "გაგზავნა",
     vMin: (n) => `იმღერე მინიმუმ ${n} წამი`, vMic: "ხმის ჩასაწერად მიკროფონზე წვდომა დაუშვი.",
     vChecking: "საკონტროლო ფრაზას ვამზადებ…", vChecking2: "დაახლოებით წუთი სჭირდება.",
@@ -1435,7 +1435,7 @@ function renderVoice(v) {
   const st = v?.status || "none";
   if (st === "none" || st === "failed") {
     vSheet(`<div class="kara-ic">${ic("mic")}</div><h3>${t("vTitle")}</h3>
-      ${st === "failed" ? `<p class="small" style="color:var(--err)">${t("vFailed")}</p>` : ""}
+      ${st === "failed" ? `<p class="small" style="color:var(--err)">${t("vFailed")}${v.error && !/^[a-z_]+$/.test(v.error) ? `<br><span class="muted">(${esc(v.error)})</span>` : ""}</p>` : ""}
       <p>${t("vIntro")}</p><p class="small muted">${t("vPrice", S.voiceCost, S.voiceSongCost)}</p>
       <p class="small">${t("vTips")}</p>
       <pre class="vlines">${esc(t("vSampleLines"))}</pre>
@@ -1468,7 +1468,7 @@ function renderVoice(v) {
   }
   if (st === "need_phrase") {
     vSheet(`<div class="kara-ic">${ic("mic")}</div><h3>${t("vPhraseTitle")}</h3>
-      ${v.error === "phrase_mismatch" ? `<p class="small" style="color:var(--err)">${t("vMismatch")}</p>` : ""}
+      ${v.error ? `<p class="small" style="color:var(--err)">${t("vMismatch")}${v.error !== "phrase_mismatch" ? `<br><span class="muted">(${esc(v.error)})</span>` : ""}</p>` : ""}
       <p class="small muted">${t("vPhraseText")}</p>
       <div class="vphrase">${esc(v.phrase || "")}</div>
       <div id="vrec"></div>
