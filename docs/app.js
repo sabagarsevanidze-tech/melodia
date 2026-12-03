@@ -1449,9 +1449,10 @@ function renderVoice(v) {
     $("#vgo").onclick = async (e) => {
       if (S.credits < S.voiceCost) { closeModal(); toast(t("noCredits")); return openBuy(); }
       e.target.disabled = true; recd.lock();
-      const audio = await toWavB64(V.sample);
+      const mp3 = await toMp3B64(V.sample).catch(() => null);
+      if (!mp3) { e.target.disabled = false; return toast(t("err")); }
       const lang = ["en", "es", "fr", "pt", "de", "ja", "ko", "hi", "ru", "zh"].find((x) => (navigator.language || "en").toLowerCase().startsWith(x)) || "en";
-      const res = await api("voice", { action: "start", audio, lang, consent: true }).catch(() => null);
+      const res = await api("voice", { action: "start", audio: mp3.audio, seconds: mp3.seconds, lang, consent: true }).catch(() => null);
       const j = res ? await res.json().catch(() => ({})) : {};
       refreshCredits();
       if (res?.status === 402) { closeModal(); toast(t("noCredits")); return openBuy(); }
@@ -1476,7 +1477,8 @@ function renderVoice(v) {
     const recd = recorder($("#vrec"), 3, 30, (b) => { blob = b; $("#vsend").disabled = !b; });
     $("#vsend").onclick = async (e) => {
       e.target.disabled = true; recd.lock();
-      const res = await api("voice", { action: "verify", audio: await toWavB64(blob) }).catch(() => null);
+      const mp3 = await toMp3B64(blob).catch(() => null);
+      const res = mp3 ? await api("voice", { action: "verify", audio: mp3.audio, seconds: mp3.seconds }).catch(() => null) : null;
       const j = res ? await res.json().catch(() => ({})) : {};
       if (!res?.ok) { e.target.disabled = false; return toast(t("err")); }
       S.voice = j.voice; renderVoice(S.voice); voicePoll();
@@ -1553,21 +1555,26 @@ function recorder(el, minS, maxS, onDone) {
   draw("idle");
   return { lock: () => { locked = true; } };
 }
-// Any recorded audio → 44.1 kHz mono 16-bit WAV, base64
-async function toWavB64(blob) {
+// Any recorded audio → 44.1 kHz mono MP3 (128 kbps), base64. Suno Voice does not accept WAV.
+let lameLoad = null;
+async function toMp3B64(blob) {
+  lameLoad = lameLoad || new Promise((res) => { const sc = document.createElement("script"); sc.src = "lame.min.js?v=1"; sc.onload = () => res(true); sc.onerror = () => { lameLoad = null; res(false); }; document.head.appendChild(sc); });
+  if (!(await lameLoad)) throw new Error("lame");
   const raw = await blob.arrayBuffer();
   const dec = await new (window.AudioContext || window.webkitAudioContext)().decodeAudioData(raw);
   const SR = 44100; const len = Math.ceil(dec.duration * SR);
   const off = new OfflineAudioContext(1, len, SR); const src = off.createBufferSource(); src.buffer = dec; src.connect(off.destination); src.start();
   const pcm = (await off.startRendering()).getChannelData(0);
-  const out = new DataView(new ArrayBuffer(44 + pcm.length * 2));
-  const w = (o, sx) => [...sx].forEach((c, i) => out.setUint8(o + i, c.charCodeAt(0)));
-  w(0, "RIFF"); out.setUint32(4, 36 + pcm.length * 2, true); w(8, "WAVE"); w(12, "fmt "); out.setUint32(16, 16, true); out.setUint16(20, 1, true); out.setUint16(22, 1, true);
-  out.setUint32(24, SR, true); out.setUint32(28, SR * 2, true); out.setUint16(32, 2, true); out.setUint16(34, 16, true); w(36, "data"); out.setUint32(40, pcm.length * 2, true);
-  for (let i = 0; i < pcm.length; i++) out.setInt16(44 + i * 2, Math.max(-1, Math.min(1, pcm[i])) * 0x7fff, true);
-  const bytes = new Uint8Array(out.buffer); let bin = "";
+  const i16 = new Int16Array(pcm.length);
+  for (let i = 0; i < pcm.length; i++) i16[i] = Math.max(-1, Math.min(1, pcm[i])) * 0x7fff;
+  const enc = new lamejs.Mp3Encoder(1, SR, 128); const parts = [];
+  for (let i = 0; i < i16.length; i += 1152) { const b = enc.encodeBuffer(i16.subarray(i, i + 1152)); if (b.length) parts.push(b); }
+  const end = enc.flush(); if (end.length) parts.push(end);
+  const bytes = new Uint8Array(parts.reduce((n, p) => n + p.length, 0)); let o = 0;
+  for (const p of parts) { bytes.set(p, o); o += p.length; }
+  let bin = "";
   for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
-  return btoa(bin);
+  return { audio: btoa(bin), seconds: Math.round(dec.duration * 10) / 10 };
 }
 
 function openExtend(songId, n) {
