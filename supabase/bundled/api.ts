@@ -888,18 +888,19 @@ const h_voice: (req: Request) => Promise<Response> = (() => {
 
 const COST = Number(Deno.env.get("VOICE_COST") ?? 3);
 const CALLBACK = () => `${Deno.env.get("SUPABASE_URL")}/functions/v1/api/suno-callback`;
-const ADMIN_EMAILS = (Deno.env.get("ADMIN_EMAILS") ?? "saba.garsevanidze@gmail.com").toLowerCase().split(",").map((x) => x.trim()).filter(Boolean);
 const LANGS = ["en", "zh", "es", "fr", "pt", "de", "ja", "ko", "hi", "ru"];
 
 // deno-lint-ignore no-explicit-any
-async function save(userId: string, name: string, b64: string) {
+async function save(userId: string, name: string, b64: string, secs: unknown) {
   const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
-  if (bytes.length < 20000 || bytes.length > 12 * 1024 * 1024) throw new Error("bad_audio");
-  const path = `${userId}/voice/${name}-${Date.now()}.wav`;
-  const { error } = await admin.storage.from("songs").upload(path, bytes, { contentType: "audio/wav", upsert: true });
+  if (bytes.length < 8000 || bytes.length > 12 * 1024 * 1024) throw new Error("bad_audio");
+  const path = `${userId}/voice/${name}-${Date.now()}.mp3`; // Suno Voice accepts MP3, not WAV
+  const { error } = await admin.storage.from("songs").upload(path, bytes, { contentType: "audio/mpeg", upsert: true });
   if (error) throw new Error("storage");
   const { data } = await admin.storage.from("songs").createSignedUrl(path, 60 * 60 * 24);
-  return { path, url: data!.signedUrl, seconds: Math.max(1, (bytes.length - 44) / (44100 * 2)) };
+  const est = bytes.length / 16000; // 128 kbps
+  const n = Number(secs);
+  return { path, url: data!.signedUrl, seconds: Number.isFinite(n) && n > 0 ? Math.min(n, est * 1.5 + 2) : est };
 }
 
 // deno-lint-ignore no-explicit-any
@@ -960,7 +961,7 @@ return (async (req) => {
       if (!ok) { if (i) await admin.rpc("add_credits", { p_user: user.id, p_n: i }); return json({ error: "no_credits" }, 402); }
     }
     try {
-      const f = await save(user.id, "sample", String(b?.audio || ""));
+      const f = await save(user.id, "sample", String(b?.audio || ""), b?.seconds);
       const lang = LANGS.includes(b?.lang) ? b.lang : "en";
       const vb = { voiceUrl: f.url, vocalStartS: 0, vocalEndS: Math.max(5, Math.min(30, Math.floor(f.seconds) - 1)), language: lang };
       let j = await suno("/api/v1/voice/validate", vb);
@@ -979,7 +980,7 @@ return (async (req) => {
   if (b?.action === "verify") {
     if (!cur || cur.status !== "need_phrase") return json({ error: "bad_state", voice: view(cur) }, 409);
     try {
-      const f = await save(user.id, "phrase", String(b?.audio || ""));
+      const f = await save(user.id, "phrase", String(b?.audio || ""), b?.seconds);
       const j = await suno("/api/v1/voice/generate", { taskId: cur.validate_task, verifyUrl: f.url, voiceName: `melodia-${user.id.slice(0, 8)}` });
       const taskId = j?.data?.taskId;
       if (!taskId) return json({ error: "provider" }, 502);
@@ -995,32 +996,6 @@ return (async (req) => {
     if (!taskId) return json({ error: "provider" }, 502);
     const { data } = await admin.from("voices").update({ status: "validating", validate_task: taskId, phrase: null, error: null, updated_at: new Date().toISOString() }).eq("user_id", user.id).select().single();
     return json({ voice: view(data) });
-  }
-
-  if (b?.action === "debug" && ADMIN_EMAILS.includes(String(user.email || "").toLowerCase())) {
-    // try variants on the latest uploaded sample; keep the first one that works as this user's voice (no charge)
-    const { data: files } = await admin.storage.from("songs").list(`${user.id}/voice`, { sortBy: { column: "created_at", order: "desc" }, limit: 20 });
-    const f = (files || []).find((x) => x.name.startsWith("sample-"));
-    if (!f) return json({ error: "no_sample" });
-    const path = `${user.id}/voice/${f.name}`;
-    const { data: su } = await admin.storage.from("songs").createSignedUrl(path, 60 * 60 * 24);
-    const tries = [
-      { voiceUrl: su!.signedUrl, vocalStartS: 0, vocalEndS: 28, language: "en" },
-      { voiceUrl: su!.signedUrl, vocalStartS: 0, vocalEndS: 10, language: "en" },
-      { voiceUrl: su!.signedUrl, vocalStartS: 0, vocalEndS: 10 },
-    ];
-    const out = [];
-    for (const t of tries) {
-      const r = await sunoFetch("/api/v1/voice/validate", { method: "POST", body: JSON.stringify({ callBackUrl: CALLBACK(), ...t }) });
-      const j = await r.json().catch(() => null);
-      out.push({ end: t.vocalEndS, lang: t.language ?? null, status: r.status, j });
-      const taskId = j?.data?.taskId;
-      if (taskId) {
-        await admin.from("voices").upsert({ user_id: user.id, status: "validating", validate_task: taskId, gen_task: null, voice_id: null, phrase: null, lang: t.language ?? "en", sample_path: path, verify_path: null, cost: 0, refunded: false, error: null, updated_at: new Date().toISOString() });
-        break;
-      }
-    }
-    return json({ size: f.metadata?.size, out });
   }
 
   if (b?.action === "reset") { // start over after a failure (no charge until "start")
