@@ -108,6 +108,15 @@ const PREFS = {
     ["Spanish", "Spanish", "ესპანური"], ["French", "French", "ფრანგული"], ["German", "German", "გერმანული"], ["Turkish", "Turkish", "თურქული"], ["Ukrainian", "Ukrainian", "უკრაინული"]],
 };
 
+// How each setting looks in the composer and in its picker
+const PREF_META = {
+  genre: { icon: "music", en: "Genre", ka: "ჟანრი", any: ["Let Melodia choose", "Melodia აარჩევს"], custom: ["Or describe your own style", "ან აღწერე შენი სტილი"], ph: ["e.g. 80s synth-pop with saxophone", "მაგ. 80-იანების სინთ-პოპი საქსოფონით"] },
+  mood: { icon: "smile", en: "Mood", ka: "განწყობა", any: ["Any mood", "ნებისმიერი"] },
+  occasion: { icon: "gift", en: "Occasion", ka: "შემთხვევა", any: ["No special occasion", "განსაკუთრებული არაფერი"], custom: ["Something else?", "სხვა რამ?"], ph: ["e.g. graduation, new baby", "მაგ. დამთავრება, ბავშვის დაბადება"] },
+  language: { icon: "globe", en: "Language", ka: "ენა", any: ["Same as my messages", "როგორც ვწერ"] },
+};
+const LANG_NATIVE = { Georgian: "ქართული", English: "English", Russian: "Русский", Spanish: "Español", French: "Français", German: "Deutsch", Turkish: "Türkçe", Ukrainian: "Українська" };
+
 // Quick edits under a finished song: [emoji, EN label, KA label, EN request, KA request]
 const QUICK = [
   ["🔄", "Another version", "სხვა ვერსია", "Write a completely different version of this song on the same topic.", "დაწერე ამ სიმღერის სულ სხვა ვერსია იმავე თემაზე."],
@@ -134,6 +143,8 @@ const ICONS = {
   memory: '<path d="M12 3a6 6 0 0 0-6 6c0 2.3 1.2 3.7 2.4 4.8.8.7 1.1 1.5 1.1 2.4V18h5v-1.8c0-.9.4-1.7 1.1-2.4C16.8 12.7 18 11.3 18 9a6 6 0 0 0-6-6z"/><path d="M10 21h4"/>',
   install: '<path d="M12 3v11M7.5 9.5 12 14l4.5-4.5"/><rect x="4" y="16" width="16" height="5" rx="1.5"/>',
   star: '<path d="M12 3.5l2.6 5.3 5.9.9-4.25 4.1 1 5.8L12 16.9l-5.25 2.7 1-5.8L3.5 9.7l5.9-.9z"/>',
+  chevron: '<path d="M7 10l5 5 5-5"/>',
+  check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
   globe: '<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.4 2.4 3.5 5.4 3.5 8.5s-1.1 6.1-3.5 8.5c-2.4-2.4-3.5-5.4-3.5-8.5s1.1-6.1 3.5-8.5z"/>',
   logout: '<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 16l4-4-4-4M14 12H4"/>',
   mail: '<rect x="3.5" y="5.5" width="17" height="13" rx="2"/><path d="M4 7l8 6 8-6"/>',
@@ -383,17 +394,50 @@ function renderChatList() {
     </div>`).join("");
 }
 
+function prefLabel(key, v) {
+  const o = PREFS[key].find((x) => x[0] === v);
+  return o ? L(o[1], o[2]) : v;
+}
+function setPref(key, v) {
+  const chat = currentChat(); const target = chat ? (chat.prefs = chat.prefs || {}) : S.draftPrefs;
+  if (v) target[key] = v; else delete target[key];
+  saveChats(); renderPrefs();
+}
 function renderPrefs() {
   const el = $("#prefs"); if (!el) return;
   const p = curPrefs();
-  el.innerHTML = Object.entries(PREFS).map(([key, opts]) => `
-    <select class="pref ${p[key] ? "on" : ""}" data-pref="${key}" aria-label="${key}">
-      ${opts.map(([v, en, ka]) => `<option value="${esc(v)}" ${p[key] === v ? "selected" : ""}>${esc(L(en, ka))}</option>`).join("")}
-    </select>`).join("");
-  el.querySelectorAll("select").forEach((s) => s.addEventListener("change", () => {
-    const chat = currentChat(); const target = chat ? (chat.prefs = chat.prefs || {}) : S.draftPrefs;
-    target[s.dataset.pref] = s.value; s.classList.toggle("on", !!s.value); saveChats();
-  }));
+  el.innerHTML = Object.entries(PREF_META).map(([key, m]) => {
+    const v = p[key];
+    return `<div class="pref ${v ? "on" : ""}">
+      <button class="pref-main" data-act="pref" data-key="${key}" aria-haspopup="dialog">
+        ${ic(m.icon)}<span class="pk">${esc(L(m.en, m.ka))}</span>${v ? `<span class="pv">${esc(prefLabel(key, v))}</span>` : ""}${v ? "" : ic("chevron", "chev")}
+      </button>
+      ${v ? `<button class="pref-x" data-act="pref-clear" data-key="${key}" aria-label="${esc(L("Clear", "გასუფთავება"))}">${ic("close")}</button>` : ""}
+    </div>`;
+  }).join("");
+}
+function openPref(key) {
+  const m = PREF_META[key]; const cur = curPrefs()[key] || "";
+  const opts = PREFS[key].slice(1);
+  const known = opts.some((o) => o[0] === cur);
+  const opt = (v, label, sub) => `<button class="opt ${cur === v ? "sel" : ""}" data-act="pref-pick" data-key="${key}" data-v="${esc(v)}">
+      <span class="ol">${esc(label)}${sub ? `<small>${esc(sub)}</small>` : ""}</span>${cur === v ? ic("check") : ""}</button>`;
+  showModal(`<div class="picker">
+    <div class="picker-head"><span class="picker-ic">${ic(m.icon)}</span><h3>${esc(L(m.en, m.ka))}</h3>
+      <button class="icon-btn sm" data-act="close" aria-label="Close">${ic("close")}</button></div>
+    <div class="opts ${key === "language" ? "two" : ""}">
+      ${opt("", L(m.any[0], m.any[1]))}
+      ${opts.map(([v, en, ka]) => opt(v, L(en, ka), key === "language" && LANG_NATIVE[v] !== L(en, ka) ? LANG_NATIVE[v] : "")).join("")}
+    </div>
+    ${m.custom ? `<label class="field" for="pref-custom">${esc(L(m.custom[0], m.custom[1]))}</label>
+      <form class="custom-row" id="pref-form" data-key="${key}">
+        <input type="text" id="pref-custom" maxlength="60" placeholder="${esc(L(m.ph[0], m.ph[1]))}" value="${cur && !known ? esc(cur) : ""}" />
+        <button class="btn primary" type="submit">${ic("check")}</button>
+      </form>` : ""}
+  </div>`);
+  $("#modal .sheet").classList.add("picker-sheet");
+  const f = $("#pref-form");
+  if (f) f.addEventListener("submit", (e) => { e.preventDefault(); const v = $("#pref-custom").value.trim(); if (v) { setPref(key, v); closeModal(); } });
 }
 
 function renderMain() {
@@ -807,6 +851,9 @@ document.addEventListener("click", async (e) => {
     case "drawer": app.classList.add("drawer"); break;
     case "close-drawer": app.classList.remove("drawer"); break;
     case "suggest": send(el.textContent); break;
+    case "pref": openPref(el.dataset.key); break;
+    case "pref-clear": setPref(el.dataset.key, ""); break;
+    case "pref-pick": setPref(el.dataset.key, el.dataset.v); closeModal(); break;
     case "occasion": { const o = OCCASIONS[+el.dataset.i]; send(L(o[3], o[4])); break; }
     case "quick": { const q = QUICK[+el.dataset.q]; send(L(q[3], q[4])); break; }
     case "make": {
