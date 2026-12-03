@@ -217,6 +217,47 @@ function background(p: Promise<unknown>) {
   if (rt?.waitUntil) rt.waitUntil(p); else p.catch(() => {});
 }
 
+// ── karaoke ──
+// Karaoke helpers shared by the karaoke and karaoke-callback functions
+
+const KFAILED = ["CREATE_TASK_FAILED", "GENERATE_AUDIO_FAILED", "CALLBACK_EXCEPTION", "FAILED_TIMEOUT"];
+
+// deno-lint-ignore no-explicit-any
+async function refreshKaraoke(k: any) {
+  if (k.status === "SUCCESS" || KFAILED.includes(k.status)) return k;
+  let status = k.status, error = k.error, path = k.instrumental_path;
+  try {
+    const r = await sunoFetch(`/api/v1/vocal-removal/record-info?taskId=${encodeURIComponent(k.task_id)}`);
+    if (r.ok) {
+      const d = (await r.json())?.data;
+      if (d) {
+        status = d.successFlag || status;
+        error = d.errorMessage || null;
+        const url = d.response?.instrumentalUrl;
+        if (status === "SUCCESS" && url && !path) {
+          const a = await fetch(url);
+          if (a.ok) {
+            const p = `${k.user_id}/${k.song_id}/karaoke-${k.track_index + 1}.mp3`;
+            const { error: upErr } = await admin.storage.from("songs")
+              .upload(p, await a.arrayBuffer(), { contentType: "audio/mpeg", upsert: true });
+            if (!upErr) path = p; else console.error("karaoke upload", upErr.message);
+          }
+          if (!path) status = "PENDING"; // try storing again on the next poll
+        }
+      }
+    }
+  } catch (_) { /* try again next poll */ }
+  if (status !== "SUCCESS" && !KFAILED.includes(status) && Date.now() - new Date(k.created_at).getTime() > 15 * 60 * 1000) status = "FAILED_TIMEOUT";
+  const { data } = await admin.from("karaoke").update({ status, error, instrumental_path: path, updated_at: new Date().toISOString() })
+    .eq("id", k.id).select().single();
+  if (KFAILED.includes(status) && !k.refunded) {
+    const { data: upd } = await admin.from("karaoke").update({ refunded: true }).eq("id", k.id).eq("refunded", false).select("id");
+    if (upd?.length && k.cost > 0) await admin.rpc("add_credits", { p_user: k.user_id, p_n: k.cost });
+  }
+  return data ?? { ...k, status, error, instrumental_path: path };
+}
+
+
 // ── chat ──
 const h_chat: (req: Request) => Promise<Response> = (() => {
 // POST /functions/v1/chat  { messages: [{role, content}] }  → streams plain text
@@ -231,7 +272,7 @@ TONE & FLOW (the user should enjoy every step):
 - Button names in the app (use the exact name in the user's language, without emoji, only when it helps):
   · under the lyrics: "Make this song" / "სიმღერად აქციე", "Copy" / "კოპირება";
   · quick edits: "Another version" / "სხვა ვერსია", "Shorter" / "უფრო მოკლე", "More emotional" / "უფრო ემოციური", "Funnier" / "უფრო სასაცილო", "Catchier chorus" / "უკეთესი მისაღერი";
-  · on a finished song: "Edit lyrics" / "ტექსტის შეცვლა", "New version" / "ახალი ვერსია", "Instrumental" / "ინსტრუმენტალი", "Share" / "გაზიარება", plus a download icon next to each version.
+  · on a finished song: "Edit lyrics" / "ტექსტის შეცვლა", "New version" / "ახალი ვერსია", "Instrumental" / "ინსტრუმენტალი", "Share" / "გაზიარება", plus microphone (karaoke) and download icons next to each version.
 - When you apply an edit, start with one short line saying what changed (e.g. "Done, the chorus now ends with her name 💛"), then the full song block.
 - Use at most one or two emojis per message.
 - Never criticize the user's idea. If something cannot be done (e.g. copying a famous song), kindly offer an original alternative in one sentence.
@@ -255,6 +296,7 @@ APP FACTS (answer questions about the app ONLY from this list; if something is n
 - Downloads are unlimited and free: every version can be downloaded as an mp3 with the download icon, as many times as they like.
 - All songs are kept in "My songs" / "ჩემი სიმღერები" in the menu.
 - "Edit lyrics" on a finished song opens its lyrics: the user can change any line themselves or ask you to help, then make a new version with the changed lyrics (1 credit). "New version" makes another take with the same lyrics, "Instrumental" a version without vocals (each costs 1 credit).
+- Karaoke (microphone icon next to a version): the app removes the vocals and shows the lyrics in time with the music so the user can sing along; they can switch the original vocals on and off. It costs 1 credit once per version, then it is free forever. It takes about 1–2 minutes to prepare.
 - "Share" creates a public link with a player and the lyrics; anyone can listen without an account.
 - Settings above the message box: Language, Genre, Mood, Occasion. The genre list follows the song language; the user can also type their own style.
 - Install as an app: Android / Chrome: menu ⋮ → "Install app"; iPhone: open in Safari → Share → "Add to Home Screen"; laptop: the install icon in the address bar.
@@ -709,6 +751,112 @@ return (async (req) => {
 
 })();
 
+// ── karaoke ──
+const h_karaoke: (req: Request) => Promise<Response> = (() => {
+// POST /functions/v1/karaoke  { songId, n, create? }
+// Karaoke for one version of a finished song: the song without vocals + word-by-word timed lyrics.
+// First call with create:true costs KARAOKE_COST credits (default 1); after that it's free forever.
+
+const COST = Number(Deno.env.get("KARAOKE_COST") ?? 1);
+const CALLBACK = () => `${Deno.env.get("SUPABASE_URL")}/functions/v1/api/karaoke-callback`;
+// deno-lint-ignore no-explicit-any
+async function timedWords(song: any, audioId: string) {
+  try {
+    const r = await sunoFetch("/api/v1/generate/get-timestamped-lyrics", {
+      method: "POST", body: JSON.stringify({ taskId: song.task_id, audioId }),
+    });
+    const j = await r.json().catch(() => null);
+    // deno-lint-ignore no-explicit-any
+    const list: any[] = j?.data?.alignedWords ?? [];
+    return list.filter((w) => typeof w?.word === "string")
+      .map((w) => ({ w: w.word, s: Number(w.startS) || 0, e: Number(w.endS) || 0 }));
+  } catch { return []; }
+}
+
+// deno-lint-ignore no-explicit-any
+async function view(k: any) {
+  let instrumental = null;
+  if (k.status === "SUCCESS" && k.instrumental_path) {
+    const { data } = await admin.storage.from("songs").createSignedUrl(k.instrumental_path, 60 * 60 * 12);
+    instrumental = data?.signedUrl ?? null;
+  }
+  return { status: k.status, words: k.words ?? [], instrumental, error: k.error ?? null };
+}
+
+return (async (req) => {
+  const pre = preflight(req); if (pre) return pre;
+  const user = await getUser(req);
+  if (!user) return json({ error: "unauthorized" }, 401);
+  // deno-lint-ignore no-explicit-any
+  let b: any = {};
+  try { b = await req.json(); } catch { /* empty */ }
+  const n = Number(b?.n ?? 0);
+  if (typeof b?.songId !== "string" || !Number.isInteger(n) || n < 0 || n > 9) return json({ error: "bad_request" }, 400);
+
+  const { data: song } = await admin.from("songs").select("*").eq("id", b.songId).eq("user_id", user.id).maybeSingle();
+  if (!song || song.status !== "SUCCESS") return json({ error: "not_found" }, 404);
+  const tr = (song.tracks ?? [])[n];
+  if (!tr?.id) return json({ error: "not_found" }, 404);
+  if (song.instrumental) return json({ error: "instrumental" }, 400);
+
+  const { data: existing } = await admin.from("karaoke").select("*").eq("song_id", song.id).eq("track_index", n).maybeSingle();
+  if (existing && !(KFAILED.includes(existing.status) && b?.create)) {
+    return json({ karaoke: await view(await refreshKaraoke(existing)), cost: COST });
+  }
+  if (!b?.create) return json({ karaoke: null, cost: COST });
+
+  // New karaoke: charge, then ask sunoapi.org to remove the vocals
+  if (COST > 0) {
+    for (let i = 0; i < COST; i++) {
+      const { data: ok } = await admin.rpc("consume_credit", { p_user: user.id });
+      if (!ok) { if (i) await admin.rpc("add_credits", { p_user: user.id, p_n: i }); return json({ error: "no_credits" }, 402); }
+    }
+  }
+  // Prefer our permanent copy (provider files expire after ~15 days)
+  let audioUrl: string | null = null;
+  if (tr.path) {
+    const { data } = await admin.storage.from("songs").createSignedUrl(tr.path, 60 * 60 * 2);
+    audioUrl = data?.signedUrl ?? null;
+  }
+  const payload: Record<string, unknown> = { type: "separate_vocal", callBackUrl: CALLBACK() };
+  if (audioUrl) payload.audioUrl = audioUrl; else { payload.taskId = song.task_id; payload.audioId = tr.id; }
+  const r = await sunoFetch("/api/v1/vocal-removal/generate", { method: "POST", body: JSON.stringify(payload) });
+  const j = await r.json().catch(() => null);
+  const taskId = j?.data?.taskId;
+  if (!r.ok || j?.code !== 200 || !taskId) {
+    console.error("vocal removal failed", r.status, JSON.stringify(j));
+    if (COST > 0) await admin.rpc("add_credits", { p_user: user.id, p_n: COST });
+    return json({ error: "provider_error" }, 502);
+  }
+  const words = await timedWords(song, tr.id);
+  const row = { user_id: user.id, song_id: song.id, track_index: n, task_id: taskId, status: "PENDING", words, cost: COST, refunded: false, error: null, instrumental_path: null, created_at: new Date().toISOString(), updated_at: new Date().toISOString() };
+  const { data: saved } = existing
+    ? await admin.from("karaoke").update(row).eq("id", existing.id).select().single()
+    : await admin.from("karaoke").insert(row).select().single();
+  return json({ karaoke: await view(saved ?? row), cost: COST });
+});
+
+})();
+
+// ── karaoke-callback ──
+const h_karaoke_callback: (req: Request) => Promise<Response> = (() => {
+// Called by sunoapi.org when vocal removal finishes. We only take the taskId and re-check ourselves.
+
+return (async (req) => {
+  if (req.method !== "POST") return json({ ok: true });
+  try {
+    const b = await req.json();
+    const taskId = b?.data?.task_id ?? b?.data?.taskId ?? b?.taskId;
+    if (typeof taskId === "string" && taskId.length < 200) {
+      const { data: k } = await admin.from("karaoke").select("*").eq("task_id", taskId).maybeSingle();
+      if (k) await refreshKaraoke(k);
+    }
+  } catch (_) { /* ignore */ }
+  return json({ ok: true });
+});
+
+})();
+
 const routes: Record<string, (req: Request) => Promise<Response>> = {
   "chat": h_chat,
   "generate": h_generate,
@@ -716,6 +864,8 @@ const routes: Record<string, (req: Request) => Promise<Response>> = {
   "suno-callback": h_suno_callback,
   "share": h_share,
   "paddle-webhook": h_paddle_webhook,
+  "karaoke": h_karaoke,
+  "karaoke-callback": h_karaoke_callback,
 };
 
 Deno.serve((req) => {
