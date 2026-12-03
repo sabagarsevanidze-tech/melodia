@@ -278,7 +278,7 @@ function renderApp() {
     <div class="app" id="app">
       <aside class="sidebar">
         <div class="top">
-          <div class="brand"><img src="icons/icon-192.png" alt="" />${esc(C.APP_NAME || "Melodia")}</div>
+          <div class="brand"><img src="icons/logo-small.svg" alt="" />${esc(C.APP_NAME || "Melodia")}</div>
           <button class="btn primary block" data-act="new">${t("newChat")}</button>
           <div class="nav">
             <button class="btn small ghost ${S.view === "chat" ? "active" : ""}" data-act="view-chat">💬 ${t("chats")}</button>
@@ -364,7 +364,7 @@ function renderMain() {
   $("#h-title").textContent = chat?.title || (C.APP_NAME || "Melodia");
   if (!chat || !chat.messages.length) {
     sc.innerHTML = `<div class="empty fade-in">
-      <img src="icons/icon-192.png" alt="" />
+      <img src="icons/logo-small.svg" alt="" />
       <h2>${t("emptyTitle")}</h2>
       <p class="muted">${t("emptyText")}</p>
       <div class="chips">${["s1", "s2", "s3", "s4"].map((k) => `<button class="chip" data-act="suggest">${esc(t(k))}</button>`).join("")}</div>

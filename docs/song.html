@@ -75,7 +75,7 @@
           </div>`).join("")}
         ${s.lyrics ? `<details class="lyrics"><summary>📝 ${T.lyrics}</summary><pre>${esc(s.lyrics)}</pre></details>` : ""}
         <div class="cta"><p>${T.makeText}</p><a class="btn primary block" href="./">🎵 ${T.make}</a></div>
-        <div class="brandline"><img src="icons/icon-192.png" alt="" />${esc(C.APP_NAME || "Melodia")}</div>`;
+        <div class="brandline"><img src="icons/logo-small.svg" alt="" />${esc(C.APP_NAME || "Melodia")}</div>`;
 
       const audio = new Audio(); let cur = -1;
       const rows = [...el.querySelectorAll(".pt")];
